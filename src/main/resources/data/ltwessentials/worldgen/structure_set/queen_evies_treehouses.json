@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "ltwessentials:queen_evies_treehouse",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 20,
+    "separation": 10,
+    "salt": 1407198255
+  }
+}

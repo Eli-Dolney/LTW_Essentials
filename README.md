@@ -53,7 +53,7 @@ Each backpack has upgrade slots in a tab on the left of its window: leather 1, i
 
 ### Minimap, world map and waypoints
 
-- Minimap in a screen corner. Terrain is drawn in the real colours of the blocks, taken from their textures and tinted by biome, with hillsides shaded and water darker where it is deep.
+- Round minimap in a screen corner (`shape = "SQUARE"` in the client config brings back the square one). Terrain is drawn in the real colours of the blocks, taken from their textures and tinted by biome, with hillsides shaded and water darker where it is deep.
 - Other players show on the minimap as their faces, hostile mobs as red dots and other mobs as yellow dots. N, E, S and W sit on the rim.
 - Under the minimap: your coordinates, the biome you are in, and the day and time. Each line can be turned off.
 - **M** opens the world map of everything you have explored. Drag to pan, scroll to zoom from 1/8x to 16x. The buttons at the top recentre on you (also **Space**), step through the layers, and turn a chunk grid on and off.
@@ -62,7 +62,7 @@ Each backpack has upgrade slots in a tab on the left of its window: leather 1, i
 - A waypoint is dropped where you die.
 - Activated waystones show on the minimap and world map automatically.
 - Waypoint and waystone names float over their position in the world with the distance.
-- **Cave layers:** when you go underground the minimap switches to a map of the caves at your height, in 16-block slices, and switches back at the surface. On the world map the **Layer** button at the top steps through the surface and every cave slice you have explored. The Nether and other roofed dimensions are always mapped this way.
+- **Cave layers:** when you go underground the minimap switches to a map of the caves at your height, in 16-block slices, and switches back at the surface. On the world map the **Layer** button at the top steps through the surface and every cave slice you have explored. The Nether and other roofed dimensions are always mapped this way. Shady places above ground, such as a treehouse deck under its canopy, stay on the surface map.
 - Map images and waypoints are saved per world under `ltwessentials/map/` in the game folder. Map images drawn by earlier builds are left alone but no longer shown, because the colours changed: the map fills in again as you walk.
 
 ### Relief map (3D map)
@@ -98,12 +98,21 @@ Each backpack has upgrade slots in a tab on the left of its window: leather 1, i
 - Orbs that spawn close together merge into one.
 - Orbs are absorbed without the vanilla delay between pickups.
 
-### Giant jungle treehouse
+### Treehouses
 
-- A villager sanctuary built around one enormous jungle tree, about five times the size of a large vanilla one: a trunk 9 blocks wide and 56 tall under a canopy 43 blocks across.
-- Three railed, lantern-lit decks circle the trunk. Each has small huts with a bed, a workstation and a jungle villager. A slab staircase spirals around the trunk from the ground to the top deck.
-- The top deck has a waystone, so the sanctuary can be travelled to once you have climbed it.
-- Generates in jungle, sparse jungle and bamboo jungle, on dry and fairly level ground, in newly generated chunks only. Find the nearest with `/locate structure ltwessentials:jungle_treehouse`.
+Villager sanctuaries built around one enormous tree. Railed, lantern-lit decks circle the trunk, each with small huts holding a bed, a workstation and a villager, and a slab staircase spirals around the trunk from the ground to the top deck. There are four tiers:
+
+| Tier | Tree | Decks | Extras | Structure id |
+| --- | --- | --- | --- | --- |
+| 1. Small | jungle, trunk 5 wide and 26 tall | 1 | a lookout with two or three huts | `ltwessentials:small_jungle_treehouse` |
+| 2. Large | jungle, trunk 7 wide and 42 tall | 2 | waystone on the top deck | `ltwessentials:large_jungle_treehouse` |
+| 3. Giant | jungle, trunk 9 wide and 56 tall, canopy 43 across | 3 | waystone on the top deck | `ltwessentials:jungle_treehouse` |
+| 4. Queen Evie's Treehouse | cherry blossom, trunk 11 wide and 72 tall, canopy 53 across | 4 | waystone named "Queen Evie's Treehouse" and a throne on the top deck | `ltwessentials:queen_evies_treehouse` |
+
+- The three jungle tiers generate in jungle, sparse jungle and bamboo jungle. Smaller ones are more common, and a smaller one is built where the ground is too rough for a bigger one.
+- **Queen Evie's Treehouse** is the top tier and is pink all over: cherry logs and planks under a cherry blossom canopy, pink glass in the hut windows, pink rugs, and pink, magenta, purple and white beds. Its throne is a seat on a quartz dais with a gold-topped back. It generates in cherry groves only.
+- All of them need dry and fairly level ground, and only appear in newly generated chunks.
+- Find the nearest with `/locate structure` and the id above, or `/locate structure #ltwessentials:jungle_treehouses` for a jungle one of any size. With cheats on, `/place structure` and the same id builds one in the chunk you are standing in, if the ground there is suitable.
 
 ## Default controls
 
@@ -135,16 +144,16 @@ Key items: hopper (Pickup), ender pearl (Magnet), golden carrot (Feeding), chest
 
 ## Configuration
 
-- `config/ltwessentials-client.toml`: minimap on/off, size, corner, rotation, zoom, cave layers, entity dots, compass letters, the coordinate, biome and time lines, in-world labels, death waypoints, mouse tweaks, food information.
+- `config/ltwessentials-client.toml`: minimap on/off, shape, size, corner, rotation, zoom, cave layers, entity dots, compass letters, the coordinate, biome and time lines, in-world labels, death waypoints, mouse tweaks, food information.
 - `<world>/serverconfig/ltwessentials-server.toml`: waystone XP cost, Warp Stone cooldown, cross-dimension travel, how often villages get a waystone (`villageWeight`, 0 turns it off), player leashing, sneak-to-escape, orb merging, instant orb pickup.
-- How often treehouses generate is data, in `data/ltwessentials/worldgen/structure_set/jungle_treehouses.json`. A data pack can override it.
+- How often treehouses generate is data, in `data/ltwessentials/worldgen/structure_set/jungle_treehouses.json` and `queen_evies_treehouses.json`, and the biomes are in `tags/worldgen/biome/has_structure/`. A data pack can override them.
 
 ## Not included yet
 
 - Backpack upgrades have no settings of their own (no filters, no on/off switch besides sneaking for the magnet).
 - Village waystones and treehouses only appear in chunks generated after the mod is installed.
-- The treehouse is built by code, not from a structure file, so it cannot be edited in a structure block.
-- The minimap is square only, and the world map has no search or waypoint list.
+- Treehouses are built by code, not from structure files, so they cannot be edited in a structure block. Their sizes are the numbers in `TreehouseTier` and their blocks are in `TreehouseStyle`.
+- The world map has no search or waypoint list.
 - A relief map shows the surface only, so it is of little use in the Nether, and it is drawn from flat colours rather than block textures.
 
 ## Editing the models and textures
@@ -180,7 +189,7 @@ Recipes, loot tables, tags, world generation files and the language file are gen
 
 - `com.ltw.essentials.Essentials` is the entry point. It owns the shared registries and the creative tab, which lists every registered item automatically.
 - `EssentialsConfig` holds every setting.
-- Each feature has its own package: `waystone`, `backpack`, `leash`, `map`, `relief` (the 3D map), `tweaks`, `food`, `xp`, `world` (the treehouse). Client-only code sits in a `client` subpackage or a client-only class.
+- Each feature has its own package: `waystone`, `backpack`, `leash`, `map`, `relief` (the 3D map), `tweaks`, `food`, `xp`, `world` (the treehouses). Client-only code sits in a `client` subpackage or a client-only class.
 
 ## License
 

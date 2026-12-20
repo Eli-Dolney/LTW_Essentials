@@ -1,5 +1,6 @@
 {
   "type": "ltwessentials:treehouse",
+  "tier": "giant",
   "biomes": "#ltwessentials:has_structure/jungle_treehouse",
   "step": "surface_structures",
   "spawn_overrides": {},

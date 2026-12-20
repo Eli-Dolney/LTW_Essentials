@@ -224,8 +224,25 @@ public final class MapData {
         if (chunk == null) return currentLayer;
         // Under a roof or a tree there is still ground close above and daylight nearby; in a cave neither.
         int top = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15);
-        boolean underground = y + 2 < top - 3 && level.getBrightness(LightLayer.SKY, new BlockPos(x, y + 1, z)) <= 3;
+        boolean underground = y + 2 < top - 3 && level.getBrightness(LightLayer.SKY, new BlockPos(x, y + 1, z)) <= 3
+            && buriedSides(level, x, y, z) >= 6;
         return underground ? y >> 4 : SURFACE;
+    }
+
+    /** Where the land around the player is measured to tell a cave from a shady spot above ground. */
+    private static final int[][] SURROUNDINGS = {{24, 0}, {17, 17}, {0, 24}, {-17, 17}, {-24, 0}, {-17, -17}, {0, -24}, {17, -17}};
+
+    /**
+     * How many of eight directions have land standing above the player a short way off. In a cave it
+     * is nearly all of them. On a treehouse deck, under a wide canopy or beneath an overhang it is few,
+     * however dark it is there, because the player is above the ground rather than under it.
+     */
+    private static int buriedSides(ClientLevel level, int x, int y, int z) {
+        int buried = 0;
+        for (int[] offset : SURROUNDINGS) {
+            if (level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x + offset[0], z + offset[1]) > y + 3) buried++;
+        }
+        return buried;
     }
 
     /**

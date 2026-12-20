@@ -14,12 +14,16 @@ import com.ltw.essentials.waystone.VillageWaystones;
 import com.ltw.essentials.waystone.WaystoneBlockEntity;
 import com.ltw.essentials.waystone.WaystoneManager;
 import com.ltw.essentials.waystone.Waystones;
+import com.ltw.essentials.world.TreehouseStructure;
+import com.ltw.essentials.world.TreehouseStyle;
+import com.ltw.essentials.world.TreehouseTier;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -222,6 +226,39 @@ public final class EssentialsGameTests {
 
         level.destroyBlock(firstStone, false);
         h.assertTrue(mgr.get(adopted.id()) == null, "breaking the first one unregisters it");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty9")
+    public static void treehouseTiersAreRegistered(GameTestHelper h) {
+        var structures = h.getLevel().registryAccess().registryOrThrow(Registries.STRUCTURE);
+        String[] names = {"small_jungle_treehouse", "large_jungle_treehouse", "jungle_treehouse", "queen_evies_treehouse"};
+        TreehouseTier[] tiers = {TreehouseTier.SMALL, TreehouseTier.LARGE, TreehouseTier.GIANT, TreehouseTier.QUEEN};
+        for (int i = 0; i < names.length; i++) {
+            h.assertTrue(structures.get(Essentials.id(names[i])) instanceof TreehouseStructure treehouse && treehouse.tier() == tiers[i],
+                names[i] + " is the " + tiers[i].getSerializedName() + " treehouse");
+        }
+        // Each tier is bigger than the one before, and every deck sits under the leaves with room for its huts.
+        for (int i = 0; i < tiers.length; i++) {
+            TreehouseTier tier = tiers[i];
+            h.assertTrue(tier.deckHeights.length == i + 1 && tier.deckRadii.length == i + 1, tier + " has " + (i + 1) + " decks");
+            h.assertTrue(tier.topDeck() + 5 < tier.trunkHeight + 3 - tier.canopyDown, tier + " keeps its top huts below the canopy");
+            h.assertTrue(i == 0 || tier.trunkHeight > tiers[i - 1].trunkHeight && tier.canopyRadius > tiers[i - 1].canopyRadius,
+                tier + " is bigger than the tier below it");
+        }
+        h.assertTrue(TreehouseTier.QUEEN.style == TreehouseStyle.CHERRY && TreehouseTier.QUEEN.throne
+            && "Queen Evie's Treehouse".equals(TreehouseTier.QUEEN.waystoneName), "the top tier is Queen Evie's cherry tree");
+
+        // A waystone built with a name keeps it when it registers.
+        ServerLevel level = h.getLevel();
+        BlockPos pos = h.absolutePos(new BlockPos(4, 2, 4));
+        level.setBlock(pos, Waystones.WAYSTONE.get().defaultBlockState(), 3);
+        WaystoneBlockEntity waystone = (WaystoneBlockEntity) level.getBlockEntity(pos);
+        waystone.setPresetName("Queen Evie's Treehouse");
+        Waystones.adopt(level, pos);
+        h.assertTrue(waystone.id() != null && "Queen Evie's Treehouse".equals(WaystoneManager.get(level.getServer()).get(waystone.id()).name()),
+            "a named waystone registers under its name");
+        level.removeBlock(pos, false);
         h.succeed();
     }
 

@@ -1,0 +1,8 @@
+{
+  "type": "ltwessentials:treehouse",
+  "tier": "queen",
+  "biomes": "#ltwessentials:has_structure/queen_evies_treehouse",
+  "step": "surface_structures",
+  "spawn_overrides": {},
+  "terrain_adaptation": "none"
+}

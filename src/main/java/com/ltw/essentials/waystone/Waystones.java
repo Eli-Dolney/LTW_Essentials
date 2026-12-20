@@ -136,6 +136,10 @@ public final class Waystones {
         if (waystone == null || !waystone.pos().equals(pos) || !waystone.dimension().equals(level.dimension())) {
             waystone = mgr.create(level.dimension(), pos, owner, level.random);
             be.setId(waystone.id());
+            if (be.presetName() != null) {
+                mgr.rename(waystone.id(), be.presetName());
+                waystone = mgr.get(waystone.id());
+            }
         }
         return waystone;
     }

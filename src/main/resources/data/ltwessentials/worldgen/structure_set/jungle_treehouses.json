@@ -1,14 +1,22 @@
 {
   "structures": [
     {
+      "structure": "ltwessentials:small_jungle_treehouse",
+      "weight": 5
+    },
+    {
+      "structure": "ltwessentials:large_jungle_treehouse",
+      "weight": 3
+    },
+    {
       "structure": "ltwessentials:jungle_treehouse",
-      "weight": 1
+      "weight": 2
     }
   ],
   "placement": {
     "type": "minecraft:random_spread",
-    "spacing": 40,
-    "separation": 16,
+    "spacing": 28,
+    "separation": 12,
     "salt": 1920384756
   }
 }

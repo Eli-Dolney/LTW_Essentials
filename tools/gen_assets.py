@@ -420,17 +420,40 @@ for upgrade, top in (("pickup", "minecraft:hopper"), ("magnet", "minecraft:ender
            {"T": top, "I": "minecraft:iron_ingot", "L": "minecraft:leather", "R": "minecraft:redstone"}, f"{NS}:{upgrade}_upgrade")
 
 # --- World generation ----------------------------------------------------------------------------
-write(os.path.join(D, "worldgen/structure/jungle_treehouse.json"), {
+# Three sizes of treehouse share one structure set, so they never crowd each other. The giant one keeps
+# the id it had before there were tiers. Smaller ones are commoner, and the game falls back to them
+# where the ground is too rough for a bigger one.
+TREEHOUSES = (("small_jungle_treehouse", "small", 5), ("large_jungle_treehouse", "large", 3), ("jungle_treehouse", "giant", 2))
+for name, tier, weight in TREEHOUSES:
+    write(os.path.join(D, f"worldgen/structure/{name}.json"), {
+        "type": f"{NS}:treehouse",
+        "tier": tier,
+        "biomes": f"#{NS}:has_structure/jungle_treehouse",
+        "step": "surface_structures",
+        "spawn_overrides": {},
+        "terrain_adaptation": "none",
+    })
+write(os.path.join(D, "worldgen/structure_set/jungle_treehouses.json"), {
+    "structures": [{"structure": f"{NS}:{name}", "weight": weight} for name, tier, weight in TREEHOUSES],
+    "placement": {"type": "minecraft:random_spread", "spacing": 28, "separation": 12, "salt": 1920384756},
+})
+# For "/locate structure #ltwessentials:jungle_treehouses", which finds the nearest of any size.
+write(os.path.join(D, "tags/worldgen/structure/jungle_treehouses.json"),
+      {"values": [f"{NS}:{name}" for name, tier, weight in TREEHOUSES]})
+# Queen Evie's Treehouse, the top tier, is a cherry tree and has cherry groves to itself.
+write(os.path.join(D, "worldgen/structure/queen_evies_treehouse.json"), {
     "type": f"{NS}:treehouse",
-    "biomes": f"#{NS}:has_structure/jungle_treehouse",
+    "tier": "queen",
+    "biomes": f"#{NS}:has_structure/queen_evies_treehouse",
     "step": "surface_structures",
     "spawn_overrides": {},
     "terrain_adaptation": "none",
 })
-write(os.path.join(D, "worldgen/structure_set/jungle_treehouses.json"), {
-    "structures": [{"structure": f"{NS}:jungle_treehouse", "weight": 1}],
-    "placement": {"type": "minecraft:random_spread", "spacing": 40, "separation": 16, "salt": 1920384756},
+write(os.path.join(D, "worldgen/structure_set/queen_evies_treehouses.json"), {
+    "structures": [{"structure": f"{NS}:queen_evies_treehouse", "weight": 1}],
+    "placement": {"type": "minecraft:random_spread", "spacing": 20, "separation": 10, "salt": 1407198255},
 })
+write(os.path.join(D, "tags/worldgen/biome/has_structure/queen_evies_treehouse.json"), {"values": ["minecraft:cherry_grove"]})
 write(os.path.join(D, "tags/worldgen/biome/has_structure/jungle_treehouse.json"),
       {"values": ["minecraft:jungle", "minecraft:sparse_jungle", "minecraft:bamboo_jungle"]})
 

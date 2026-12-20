@@ -8,6 +8,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  */
 public final class EssentialsConfig {
     public enum Corner { TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT }
+    public enum Shape { ROUND, SQUARE }
 
     public static final ModConfigSpec SERVER_SPEC;
     public static final ModConfigSpec.IntValue WAYSTONE_XP_COST;
@@ -23,6 +24,7 @@ public final class EssentialsConfig {
     public static final ModConfigSpec.BooleanValue MINIMAP;
     public static final ModConfigSpec.IntValue MINIMAP_SIZE;
     public static final ModConfigSpec.EnumValue<Corner> MINIMAP_CORNER;
+    public static final ModConfigSpec.EnumValue<Shape> MINIMAP_SHAPE;
     public static final ModConfigSpec.BooleanValue MINIMAP_ROTATE;
     public static final ModConfigSpec.IntValue MINIMAP_ZOOM;
     public static final ModConfigSpec.BooleanValue MINIMAP_ENTITIES;
@@ -65,6 +67,7 @@ public final class EssentialsConfig {
         MINIMAP = c.comment("Show the minimap.").define("enabled", true);
         MINIMAP_SIZE = c.comment("Minimap width and height in GUI pixels.").defineInRange("size", 100, 60, 200);
         MINIMAP_CORNER = c.comment("Screen corner the minimap sits in.").defineEnum("corner", Corner.TOP_LEFT);
+        MINIMAP_SHAPE = c.comment("Shape of the minimap.").defineEnum("shape", Shape.ROUND);
         MINIMAP_ROTATE = c.comment("Rotate the map so the way you face is up. Off keeps north up.").define("rotate", false);
         MINIMAP_ZOOM = c.comment("Zoom step: 0 is furthest out, 3 is closest.").defineInRange("zoom", 1, 0, 3);
         MINIMAP_ENTITIES = c.comment("Show nearby players and mobs as dots.").define("entities", true);
