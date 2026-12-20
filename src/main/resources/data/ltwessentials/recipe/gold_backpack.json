@@ -1,0 +1,21 @@
+{
+  "type": "ltwessentials:backpack_upgrade",
+  "category": "misc",
+  "pattern": [
+    "III",
+    "IBI",
+    "III"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:gold_ingot"
+    },
+    "B": {
+      "item": "ltwessentials:iron_backpack"
+    }
+  },
+  "result": {
+    "id": "ltwessentials:gold_backpack",
+    "count": 1
+  }
+}

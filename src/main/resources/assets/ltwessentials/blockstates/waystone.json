@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "half=lower": {
+      "model": "ltwessentials:block/waystone_lower"
+    },
+    "half=upper": {
+      "model": "ltwessentials:block/waystone_upper"
+    }
+  }
+}

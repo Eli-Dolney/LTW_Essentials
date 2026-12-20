@@ -1,0 +1,21 @@
+{
+  "type": "ltwessentials:backpack_upgrade",
+  "category": "misc",
+  "pattern": [
+    " I ",
+    " B ",
+    " I "
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:netherite_ingot"
+    },
+    "B": {
+      "item": "ltwessentials:diamond_backpack"
+    }
+  },
+  "result": {
+    "id": "ltwessentials:netherite_backpack",
+    "count": 1
+  }
+}

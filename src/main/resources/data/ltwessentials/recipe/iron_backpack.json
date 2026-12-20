@@ -1,0 +1,21 @@
+{
+  "type": "ltwessentials:backpack_upgrade",
+  "category": "misc",
+  "pattern": [
+    "III",
+    "IBI",
+    "III"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "B": {
+      "item": "ltwessentials:leather_backpack"
+    }
+  },
+  "result": {
+    "id": "ltwessentials:iron_backpack",
+    "count": 1
+  }
+}

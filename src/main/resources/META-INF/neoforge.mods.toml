@@ -1,0 +1,21 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+[[mods]]
+modId="ltwessentials"
+version="${mod_version}"
+displayName="LTW Essentials"
+authors="LTW"
+description='''The modpack staples in one mod: one jar instead of thirty, with nothing to conflict.'''
+[[dependencies.ltwessentials]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.235,21.2)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.ltwessentials]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1,1.21.2)"
+ordering="NONE"
+side="BOTH"

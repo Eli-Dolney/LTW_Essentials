@@ -1,0 +1,6 @@
+{
+  "parent": "ltwessentials:block/backpack",
+  "textures": {
+    "pack": "ltwessentials:block/iron_backpack"
+  }
+}

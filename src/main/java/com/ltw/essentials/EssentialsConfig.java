@@ -1,0 +1,88 @@
+package com.ltw.essentials;
+
+import net.neoforged.neoforge.common.ModConfigSpec;
+
+/**
+ * Settings for every feature. The server spec is per world and synced to clients; only read it
+ * from server-side code. The client spec holds per-player display options.
+ */
+public final class EssentialsConfig {
+    public enum Corner { TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT }
+
+    public static final ModConfigSpec SERVER_SPEC;
+    public static final ModConfigSpec.IntValue WAYSTONE_XP_COST;
+    public static final ModConfigSpec.IntValue WARP_STONE_COOLDOWN;
+    public static final ModConfigSpec.BooleanValue WAYSTONE_CROSS_DIMENSION;
+    public static final ModConfigSpec.IntValue VILLAGE_WAYSTONE_WEIGHT;
+    public static final ModConfigSpec.BooleanValue PLAYER_LEASHING;
+    public static final ModConfigSpec.BooleanValue LEASH_ESCAPE;
+    public static final ModConfigSpec.BooleanValue XP_MERGING;
+    public static final ModConfigSpec.BooleanValue XP_INSTANT_PICKUP;
+
+    public static final ModConfigSpec CLIENT_SPEC;
+    public static final ModConfigSpec.BooleanValue MINIMAP;
+    public static final ModConfigSpec.IntValue MINIMAP_SIZE;
+    public static final ModConfigSpec.EnumValue<Corner> MINIMAP_CORNER;
+    public static final ModConfigSpec.BooleanValue MINIMAP_ROTATE;
+    public static final ModConfigSpec.IntValue MINIMAP_ZOOM;
+    public static final ModConfigSpec.BooleanValue MINIMAP_ENTITIES;
+    public static final ModConfigSpec.BooleanValue MINIMAP_CAVES;
+    public static final ModConfigSpec.BooleanValue MINIMAP_COORDS;
+    public static final ModConfigSpec.BooleanValue MINIMAP_BIOME;
+    public static final ModConfigSpec.BooleanValue MINIMAP_TIME;
+    public static final ModConfigSpec.BooleanValue MINIMAP_COMPASS;
+    public static final ModConfigSpec.BooleanValue WAYPOINT_LABELS;
+    public static final ModConfigSpec.BooleanValue DEATH_WAYPOINTS;
+    public static final ModConfigSpec.BooleanValue MOUSE_TWEAKS;
+    public static final ModConfigSpec.BooleanValue FOOD_INFO;
+
+    static {
+        ModConfigSpec.Builder s = new ModConfigSpec.Builder();
+        s.push("waystones");
+        WAYSTONE_XP_COST = s.comment("Experience levels charged per waystone trip. 0 makes travel free.")
+            .defineInRange("xpCost", 0, 0, 100);
+        WARP_STONE_COOLDOWN = s.comment("Seconds before a Warp Stone can be used again.")
+            .defineInRange("warpStoneCooldown", 30, 0, 3600);
+        WAYSTONE_CROSS_DIMENSION = s.comment("Allow travel to waystones in other dimensions.")
+            .define("crossDimension", true);
+        VILLAGE_WAYSTONE_WEIGHT = s.comment("How often a waystone plinth is picked when a village chooses a building.",
+                "Vanilla house lists total about 80, so 5 gives most villages one. 0 turns village waystones off.",
+                "Read when a world starts.")
+            .defineInRange("villageWeight", 5, 0, 100);
+        s.pop().push("leashing");
+        PLAYER_LEASHING = s.comment("Let players put leads on other players.").define("enabled", true);
+        LEASH_ESCAPE = s.comment("A leashed player can slip the lead by sneaking for three seconds.")
+            .define("sneakToEscape", true);
+        s.pop().push("experience");
+        XP_MERGING = s.comment("Merge experience orbs that spawn close together into one orb.").define("mergeOrbs", true);
+        XP_INSTANT_PICKUP = s.comment("Absorb experience orbs without the vanilla delay between orbs.")
+            .define("instantPickup", true);
+        s.pop();
+        SERVER_SPEC = s.build();
+
+        ModConfigSpec.Builder c = new ModConfigSpec.Builder();
+        c.push("minimap");
+        MINIMAP = c.comment("Show the minimap.").define("enabled", true);
+        MINIMAP_SIZE = c.comment("Minimap width and height in GUI pixels.").defineInRange("size", 100, 60, 200);
+        MINIMAP_CORNER = c.comment("Screen corner the minimap sits in.").defineEnum("corner", Corner.TOP_LEFT);
+        MINIMAP_ROTATE = c.comment("Rotate the map so the way you face is up. Off keeps north up.").define("rotate", false);
+        MINIMAP_ZOOM = c.comment("Zoom step: 0 is furthest out, 3 is closest.").defineInRange("zoom", 1, 0, 3);
+        MINIMAP_ENTITIES = c.comment("Show nearby players and mobs as dots.").define("entities", true);
+        MINIMAP_CAVES = c.comment("Switch the minimap to a cave map while you are underground.").define("caves", true);
+        MINIMAP_COORDS = c.comment("Show your coordinates under the minimap.").define("showCoordinates", true);
+        MINIMAP_BIOME = c.comment("Show the biome you are in under the minimap.").define("showBiome", true);
+        MINIMAP_TIME = c.comment("Show the day and time of day under the minimap.").define("showTime", true);
+        MINIMAP_COMPASS = c.comment("Show E, S and W on the minimap rim as well as N.").define("compass", true);
+        WAYPOINT_LABELS = c.comment("Show waypoint and waystone names in the world.").define("worldLabels", true);
+        DEATH_WAYPOINTS = c.comment("Drop a waypoint where you die.").define("deathWaypoints", true);
+        c.pop().push("inventory");
+        MOUSE_TWEAKS = c.comment("Shift-drag to move stacks and scroll to move single items in inventories.")
+            .define("mouseTweaks", true);
+        c.pop().push("hud");
+        FOOD_INFO = c.comment("Show saturation, held-food preview and food values in tooltips.").define("foodInfo", true);
+        c.pop();
+        CLIENT_SPEC = c.build();
+    }
+
+    private EssentialsConfig() {}
+}

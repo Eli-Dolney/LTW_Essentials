@@ -1,0 +1,30 @@
+{
+  "variants": {
+    "facing=up": {
+      "model": "ltwessentials:block/relief_map"
+    },
+    "facing=down": {
+      "model": "ltwessentials:block/relief_map",
+      "x": 180
+    },
+    "facing=north": {
+      "model": "ltwessentials:block/relief_map",
+      "x": 90
+    },
+    "facing=east": {
+      "model": "ltwessentials:block/relief_map",
+      "x": 90,
+      "y": 90
+    },
+    "facing=south": {
+      "model": "ltwessentials:block/relief_map",
+      "x": 90,
+      "y": 180
+    },
+    "facing=west": {
+      "model": "ltwessentials:block/relief_map",
+      "x": 90,
+      "y": 270
+    }
+  }
+}

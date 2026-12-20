@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "ltwessentials:block/diamond_backpack"
+    },
+    "facing=east": {
+      "model": "ltwessentials:block/diamond_backpack",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "ltwessentials:block/diamond_backpack",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "ltwessentials:block/diamond_backpack",
+      "y": 270
+    }
+  }
+}
