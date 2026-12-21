@@ -19,6 +19,14 @@ public final class EssentialsConfig {
     public static final ModConfigSpec.BooleanValue LEASH_ESCAPE;
     public static final ModConfigSpec.BooleanValue XP_MERGING;
     public static final ModConfigSpec.BooleanValue XP_INSTANT_PICKUP;
+    public static final ModConfigSpec.BooleanValue GRAVES;
+    public static final ModConfigSpec.BooleanValue GRAVE_OWNER_ONLY;
+    public static final ModConfigSpec.BooleanValue VEIN_MINING;
+    public static final ModConfigSpec.IntValue VEIN_LIMIT;
+    public static final ModConfigSpec.BooleanValue RIGHT_CLICK_HARVEST;
+    public static final ModConfigSpec.BooleanValue INVENTORY_SORTING;
+    public static final ModConfigSpec.BooleanValue INVENTORY_REFILL;
+    public static final ModConfigSpec.BooleanValue ELYTRA_SLOT;
 
     public static final ModConfigSpec CLIENT_SPEC;
     public static final ModConfigSpec.BooleanValue MINIMAP;
@@ -36,6 +44,7 @@ public final class EssentialsConfig {
     public static final ModConfigSpec.BooleanValue WAYPOINT_LABELS;
     public static final ModConfigSpec.BooleanValue DEATH_WAYPOINTS;
     public static final ModConfigSpec.BooleanValue MOUSE_TWEAKS;
+    public static final ModConfigSpec.BooleanValue SORT_BUTTON;
     public static final ModConfigSpec.BooleanValue FOOD_INFO;
 
     static {
@@ -59,6 +68,27 @@ public final class EssentialsConfig {
         XP_MERGING = s.comment("Merge experience orbs that spawn close together into one orb.").define("mergeOrbs", true);
         XP_INSTANT_PICKUP = s.comment("Absorb experience orbs without the vanilla delay between orbs.")
             .define("instantPickup", true);
+        s.pop().push("graves");
+        GRAVES = s.comment("Put everything a player drops on death into a gravestone where they died.")
+            .define("enabled", true);
+        GRAVE_OWNER_ONLY = s.comment("Only the player who died, or an operator, can open or break their gravestone.")
+            .define("ownerOnly", false);
+        s.pop().push("mining");
+        VEIN_MINING = s.comment("Hold the vein-mining key while breaking a block to break every connected block of the same kind.")
+            .define("veinMining", true);
+        VEIN_LIMIT = s.comment("The most blocks one vein-mining break can take, counting the first.")
+            .defineInRange("veinLimit", 64, 2, 512);
+        s.pop().push("farming");
+        RIGHT_CLICK_HARVEST = s.comment("Right-click a fully grown crop to harvest it and replant it in one go.")
+            .define("rightClickHarvest", true);
+        s.pop().push("inventory");
+        INVENTORY_SORTING = s.comment("Let players sort the inventory or container under the mouse with the sort key or button.")
+            .define("sorting", true);
+        INVENTORY_REFILL = s.comment("Refill the hand from the inventory when a stack runs out or a tool breaks.")
+            .define("refill", true);
+        s.pop().push("elytra");
+        ELYTRA_SLOT = s.comment("Give players a separate elytra slot, so an elytra can be worn together with a chestplate.")
+            .define("slot", true);
         s.pop();
         SERVER_SPEC = s.build();
 
@@ -81,6 +111,7 @@ public final class EssentialsConfig {
         c.pop().push("inventory");
         MOUSE_TWEAKS = c.comment("Shift-drag to move stacks and scroll to move single items in inventories.")
             .define("mouseTweaks", true);
+        SORT_BUTTON = c.comment("Show a small sort button on chests and other containers.").define("sortButton", true);
         c.pop().push("hud");
         FOOD_INFO = c.comment("Show saturation, held-food preview and food values in tooltips.").define("foodInfo", true);
         c.pop();

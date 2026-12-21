@@ -1,6 +1,15 @@
 {
   "replace": false,
   "values": [
-    "ltwessentials:waystone"
+    "ltwessentials:waystone",
+    "ltwessentials:gravestone",
+    "ltwessentials:iron_furnace",
+    "ltwessentials:iron_chest",
+    "ltwessentials:gold_furnace",
+    "ltwessentials:gold_chest",
+    "ltwessentials:diamond_furnace",
+    "ltwessentials:diamond_chest",
+    "ltwessentials:netherite_furnace",
+    "ltwessentials:netherite_chest"
   ]
 }

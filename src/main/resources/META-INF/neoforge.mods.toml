@@ -7,6 +7,8 @@ version="${mod_version}"
 displayName="LTW Essentials"
 authors="LTW"
 description='''The modpack staples in one mod: one jar instead of thirty, with nothing to conflict.'''
+[[mixins]]
+config="ltwessentials.mixins.json"
 [[dependencies.ltwessentials]]
 modId="neoforge"
 type="required"

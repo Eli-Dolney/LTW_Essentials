@@ -82,10 +82,12 @@ Each backpack has upgrade slots in a tab on the left of its window: leather 1, i
 - A leashed player is pulled along once the lead is taut, and can slip it by sneaking for three seconds.
 - Leashes end when either player logs out, dies, changes dimension or gets too far away.
 
-### Inventory mouse tweaks
+### Inventory tweaks
 
 - Hold **Shift** and drag with the left button to move every stack the cursor passes over.
 - Scroll over a stack to move items one at a time: down pushes one to the other inventory, up pulls one back.
+- **Sorting:** press **R** with the cursor over a chest, barrel, shulker box, metal chest, backpack or your own inventory to sort the part you are pointing at. Partial stacks are merged and items are put in a fixed order. Storage windows also get a small sort button in the top right corner. Your hotbar, armour and crafting grids are never touched.
+- **Refill:** when the stack in your hand runs out, or your tool breaks, the same item is moved into your hand from the rest of your inventory.
 
 ### Food information
 
@@ -97,6 +99,59 @@ Each backpack has upgrade slots in a tab on the left of its window: leather 1, i
 
 - Orbs that spawn close together merge into one.
 - Orbs are absorbed without the vanilla delay between pickups.
+
+### Gravestones
+
+- When you die, everything you would have dropped goes into a gravestone where you fell, including a worn backpack and the elytra in the elytra slot. Nothing is left lying around to despawn or burn.
+- The stone is carved with your name and the day you died, and the chat tells you its coordinates. With death waypoints on, the map marks it too.
+- Right-click the gravestone to take everything back. Armour goes straight back on, the rest goes to your inventory, and anything that does not fit drops at your feet.
+- If the spot is solid, the gravestone goes in the nearest free space within 6 blocks. It replaces water and lava, so dying in a lava lake is safe for your items.
+- Gravestones cannot be blown up or pushed by pistons. Breaking one spills what it holds.
+- By default anyone can open a gravestone. Set `ownerOnly = true` in the server config to keep them for their owner and operators.
+- Experience is not stored. It drops the way it always does. With `keepInventory` on there is nothing to bury, so no gravestone appears.
+
+### Metal furnaces
+
+- Iron, gold, diamond and netherite furnaces smelt 1.5, 2, 3 and 4 times as fast as a stone furnace.
+- Fuel burns faster by the same amount, so a piece of coal still smelts eight items.
+- They use the ordinary furnace window and recipes, and work with hoppers and comparators like a vanilla furnace.
+
+### Metal chests
+
+- Iron, gold, diamond and netherite chests hold 54, 72, 105 and 126 stacks in a single block. A vanilla double chest holds 54.
+- Each has a **Sort** button, works with hoppers and comparators, and keeps a name given on an anvil.
+- They do not join into double chests, so they can stand side by side.
+
+### Vein mining
+
+- Hold **`** (the key left of 1) while you break a block, and every block of the same kind connected to it breaks with it: an ore vein, a tree trunk, a patch of gravel. Diagonals count.
+- It only works with the right tool for the block, and takes at most 64 blocks at a time (`veinLimit` in the server config).
+- Every block costs durability and hunger exactly as if you had mined it yourself. It stops before your tool breaks and when you run out of hunger.
+- The drops and experience all land where the first block was.
+
+### Right-click harvest
+
+- Right-click a fully grown crop to harvest it and replant it in one go. One seed from the drops is used for the replanting.
+- Works on wheat, carrots, potatoes, beetroot, nether wart and cocoa, and on any modded crop built the standard way.
+- A Fortune tool in your hand still gives its bonus. Sneak to use the item in your hand normally instead.
+
+### Elytra slot
+
+- Your inventory has an extra slot beside the off-hand slot that holds an elytra, so you can glide with a chestplate on.
+- Click the slot with an elytra to put it in, or just right-click with an elytra in hand while wearing a chestplate.
+- The wings show on your back and wear out as normal. Unbreaking works. Mending does not reach the slot, so take the elytra out to repair it.
+- It drops with your other items when you die, and into your gravestone if those are on.
+
+### Workbench
+
+- A crafting table that keeps what you leave on it. Close the window and the items stay in the grid, laid out on top of the table for everyone to see, with the result floating above.
+- Breaking the table drops them. Hoppers cannot reach into it.
+- Craft one from a crafting table, and back again, with nothing else in the grid.
+
+### Connected glass
+
+- Clear glass and all 16 stained colours, drawn as one sheet: glass blocks of the same colour that touch share a single border around the whole window instead of a frame on every block.
+- Stained connected glass colours a beacon beam like ordinary stained glass.
 
 ### Treehouses
 
@@ -127,6 +182,8 @@ All keys can be changed under Minecraft's **Controls** menu, in the LTW Essentia
 | = | Minimap zoom in |
 | - | Minimap zoom out |
 | unbound | Toggle minimap |
+| R (in an inventory window) | Sort the inventory under the cursor |
+| ` (hold while mining) | Vein mine |
 
 ## Recipes
 
@@ -139,16 +196,48 @@ All keys can be changed under Minecraft's **Controls** menu, in the LTW Essentia
 | Netherite Backpack | diamond backpack with a netherite ingot above and below |
 | Relief Map | paper, compass, paper; paper, empty map, paper; three sticks |
 | Backpack upgrades | key item on top; iron ingot, leather, iron ingot; redstone below |
+| Iron Furnace, Iron Chest | a furnace or chest surrounded by eight iron ingots |
+| Gold Furnace, Gold Chest | the iron one surrounded by eight gold ingots |
+| Diamond Furnace | the gold one with a diamond on each side and smooth stone in the corners |
+| Diamond Chest | the gold one with a diamond on each side and glass in the corners |
+| Netherite Furnace, Netherite Chest | the diamond one with a netherite ingot above and below |
+| Workbench | one crafting table (and a workbench alone gives the crafting table back) |
+| Connected Glass | four glass in a square makes four; four stained glass makes four of that colour |
+| Stained Connected Glass | eight connected glass around a dye makes eight |
+
+Empty a metal chest before upgrading it. Like any block, it spills its contents when you break it to carry it to the crafting table.
 
 Key items: hopper (Pickup), ender pearl (Magnet), golden carrot (Feeding), chest (Refill), crying obsidian (Everlasting).
 
 ## Configuration
 
-- `config/ltwessentials-client.toml`: minimap on/off, shape, size, corner, rotation, zoom, cave layers, entity dots, compass letters, the coordinate, biome and time lines, in-world labels, death waypoints, mouse tweaks, food information.
-- `<world>/serverconfig/ltwessentials-server.toml`: waystone XP cost, Warp Stone cooldown, cross-dimension travel, how often villages get a waystone (`villageWeight`, 0 turns it off), player leashing, sneak-to-escape, orb merging, instant orb pickup.
+- `config/ltwessentials-client.toml`: minimap on/off, shape, size, corner, rotation, zoom, cave layers, entity dots, compass letters, the coordinate, biome and time lines, in-world labels, death waypoints, mouse tweaks, the sort button, food information.
+- `<world>/serverconfig/ltwessentials-server.toml`: waystone XP cost, Warp Stone cooldown, cross-dimension travel, how often villages get a waystone (`villageWeight`, 0 turns it off), player leashing, sneak-to-escape, orb merging, instant orb pickup, gravestones (`graves.enabled`, `graves.ownerOnly`), vein mining (`mining.veinMining`, `mining.veinLimit`), right-click harvest, inventory sorting and refill, the elytra slot. Each of the new features can be turned off there on its own.
 - How often treehouses generate is data, in `data/ltwessentials/worldgen/structure_set/jungle_treehouses.json` and `queen_evies_treehouses.json`, and the biomes are in `tags/worldgen/biome/has_structure/`. A data pack can override them.
 
+## Better installed separately
+
+Some mods are not worth folding in. They rewrite parts of the game engine, need constant upkeep against other mods, and are already done well by people who do nothing else. Install these next to LTW Essentials if you want them:
+
+| Mod | What it does | Why it is not built in |
+| --- | --- | --- |
+| [ModernFix](https://www.curseforge.com/minecraft/mc-mods/modernfix) | faster startup, less memory | patches the loading and resource code of the game and of other mods |
+| [ImmediatelyFast](https://www.curseforge.com/minecraft/mc-mods/immediatelyfast) | faster HUD, text and entity drawing | replaces the low-level rendering batches |
+| [EntityCulling](https://www.curseforge.com/minecraft/mc-mods/entityculling) | skips drawing entities you cannot see | runs its own visibility checks on a separate thread |
+| [FastSuite](https://www.curseforge.com/minecraft/mc-mods/fastsuite) | faster recipe lookup in large packs | replaces the recipe manager's matching for every mod's recipes |
+| [FastFurnace](https://www.curseforge.com/minecraft/mc-mods/fastfurnace) | furnaces remember their last recipe | vanilla 1.21.1 furnaces already do this, so there is little left to gain |
+| [FastWorkbench](https://www.curseforge.com/minecraft/mc-mods/fastworkbench) | crafting tables remember their last recipe | changes every crafting window, including other mods' |
+| [C2ME](https://www.curseforge.com/minecraft/mc-mods/c2me) | generates and loads chunks on several threads | deep changes to chunk threading; check that its page lists a NeoForge 1.21.1 build |
+| [LambDynamicLights](https://www.curseforge.com/minecraft/mc-mods/lambdynamiclights) | held torches and glowing items light the area | hooks into the renderer's lighting, and has to keep up with Sodium and Embeddium; check for a NeoForge 1.21.1 build, or use a NeoForge dynamic lights mod |
+
+Check each mod's page for a file that matches Minecraft 1.21.1 and NeoForge before installing. None of them is needed by LTW Essentials, and LTW Essentials changes nothing they depend on.
+
 ## Not included yet
+
+- The elytra slot is not shown in the creative inventory, only in the survival one. Right-clicking with an elytra still puts it in the slot.
+- Metal furnaces come in the ordinary kind only. There are no metal blast furnaces or smokers.
+- Metal chests cannot be upgraded in place. They are crafted from the tier below.
+- Vein mining has no block list. It takes whatever block you break, as long as you hold the right tool.
 
 - Backpack upgrades have no settings of their own (no filters, no on/off switch besides sneaking for the magnet).
 - Village waystones and treehouses only appear in chunks generated after the mod is installed.
@@ -165,12 +254,17 @@ Everything visual is a normal resource-pack file under `src/main/resources/asset
 | Waystone | `models/block/waystone_lower.json` holds the whole two-block pillar | `textures/block/waystone_stone.png`, `_rune`, `_cap`, `_gem` |
 | Backpack, placed and worn | `models/block/backpack.json`, shared by all five tiers | `textures/block/<tier>_backpack.png` (32x32) |
 | Relief map board | `models/block/relief_map.json` (only the board; the terrain on it is drawn by code) | `textures/block/relief_map.png` |
+| Gravestone | `models/block/gravestone.json` (the name and day are drawn by code on its north face) | `textures/block/gravestone.png` |
+| Metal furnaces | `models/block/<metal>_furnace.json` and `_on.json`, ordinary cube models | `textures/block/<metal>_furnace_side.png`, `_top`, `_front`, `_front_on` |
+| Metal chests | `models/block/<metal>_chest.json`, a 14-pixel box with a latch | `textures/block/<metal>_chest_side.png`, `_front`, `_top` |
+| Workbench | `models/block/workbench.json` (the items on it are drawn by code) | `textures/block/workbench_top.png`; the sides are the vanilla crafting table's |
+| Connected glass | none: the faces are assembled by code from five tiles | `textures/block/glass/clear_*.png` and `stained_*.png` (`frame`, `along_u`, `along_v`, `dot`, `none`). The stained set is white and tinted by code. |
 | Items | flat sprites, `models/item/*.json` | `textures/item/*.png` (16x16) |
 
 - `waystone_upper.json` is intentionally empty apart from a particle texture. The lower half draws both blocks.
 - The backpack's buckle side faces north in the model. The same model is drawn on the player's back.
 - Java block models allow boxes from -16 to 32 on each axis, and each box can be rotated around one axis only, in steps of 22.5 degrees. Blockbench warns when a model breaks this.
-- What you can click and collide with is set in code, not by the model: `WaystoneBlock`, `BackpackBlock` and `ReliefMapBlock` each define their shape. If a remodel changes the outline a lot, those should be changed to match.
+- What you can click and collide with is set in code, not by the model: `WaystoneBlock`, `BackpackBlock`, `ReliefMapBlock`, `GraveBlock` and `TieredChestBlock` each define their shape. If a remodel changes the outline a lot, those should be changed to match.
 - `tools/gen_assets.py` never overwrites a texture or model that already exists, so edited art is safe. Delete a file to have its placeholder regenerated, or pass `--force-art` to regenerate all of them.
 
 ## Building
@@ -189,7 +283,8 @@ Recipes, loot tables, tags, world generation files and the language file are gen
 
 - `com.ltw.essentials.Essentials` is the entry point. It owns the shared registries and the creative tab, which lists every registered item automatically.
 - `EssentialsConfig` holds every setting.
-- Each feature has its own package: `waystone`, `backpack`, `leash`, `map`, `relief` (the 3D map), `tweaks`, `food`, `xp`, `world` (the treehouses). Client-only code sits in a `client` subpackage or a client-only class.
+- Each feature has its own package: `waystone`, `backpack`, `leash`, `map`, `relief` (the 3D map), `tweaks` (mouse tweaks, sorting, refill), `food`, `xp`, `world` (the treehouses), `grave`, `furnace`, `chest`, `mining`, `farming`, `elytra`, `workbench`, `glass`. Client-only code sits in a `client` subpackage or a client-only class.
+- `com.ltw.essentials.mixin` holds the mod's only mixins, three small ones listed in `ltwessentials.mixins.json`. They let the game's glide checks see the elytra slot. Everything else uses NeoForge events.
 
 ## License
 

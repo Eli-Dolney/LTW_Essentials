@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GG",
+    "GG"
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:red_stained_glass"
+    }
+  },
+  "result": {
+    "id": "ltwessentials:red_connected_glass",
+    "count": 4
+  }
+}

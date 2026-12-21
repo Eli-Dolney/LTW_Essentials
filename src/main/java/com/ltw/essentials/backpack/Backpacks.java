@@ -19,6 +19,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MenuType;
@@ -37,7 +38,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
-import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
@@ -205,15 +206,20 @@ public final class Backpacks {
         if (event.getEntity() instanceof ServerPlayer player) PacketDistributor.sendToPlayer(player, wornPayload(player));
     }
 
-    /** A worn backpack drops with the rest of the inventory, unless the world keeps inventories. */
-    @SubscribeEvent(priority = EventPriority.LOWEST)
-    static void died(LivingDeathEvent event) {
+    /**
+     * A worn backpack drops with the rest of the inventory, unless the world keeps inventories.
+     * It joins the death drops rather than being thrown separately, so a gravestone collects it too.
+     */
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    static void died(LivingDropsEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || player.isSpectator()) return;
         if (player.level().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)) return;
         ItemStack stack = player.getData(WORN);
         if (stack.isEmpty()) return;
         setWorn(player, ItemStack.EMPTY);
-        player.drop(stack, true, false);
+        ItemEntity drop = new ItemEntity(player.level(), player.getX(), player.getEyeY() - 0.3, player.getZ(), stack);
+        drop.setPickUpDelay(40);
+        event.getDrops().add(drop);
     }
 
     // --- Contents -------------------------------------------------------------------------------

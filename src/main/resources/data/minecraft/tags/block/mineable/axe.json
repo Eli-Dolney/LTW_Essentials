@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "ltwessentials:relief_map"
+    "ltwessentials:relief_map",
+    "ltwessentials:workbench"
   ]
 }

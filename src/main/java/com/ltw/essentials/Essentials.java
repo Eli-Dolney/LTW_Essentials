@@ -1,9 +1,17 @@
 package com.ltw.essentials;
 
 import com.ltw.essentials.backpack.Backpacks;
+import com.ltw.essentials.chest.Chests;
+import com.ltw.essentials.elytra.ElytraSlot;
+import com.ltw.essentials.furnace.Furnaces;
+import com.ltw.essentials.glass.ConnectedGlass;
+import com.ltw.essentials.grave.Graves;
 import com.ltw.essentials.leash.Leashing;
+import com.ltw.essentials.mining.VeinMiner;
 import com.ltw.essentials.relief.ReliefMaps;
+import com.ltw.essentials.tweaks.Sorting;
 import com.ltw.essentials.waystone.Waystones;
+import com.ltw.essentials.workbench.Workbenches;
 import com.ltw.essentials.world.Treehouses;
 import com.mojang.logging.LogUtils;
 import net.minecraft.core.registries.Registries;
@@ -59,11 +67,18 @@ public final class Essentials {
 
     public Essentials(IEventBus modBus, ModContainer container) {
         // One call per feature that registers content. Features made only of event
-        // listeners (leashing, experience, map, mouse tweaks, food HUD, village waystones) need no call.
+        // listeners (leashing, experience, map, inventory tweaks, vein mining, harvesting, food HUD, village
+        // waystones) need no call.
         Waystones.init();
         Backpacks.init();
         Treehouses.init();
         ReliefMaps.init();
+        Graves.init();
+        Furnaces.init();
+        Chests.init();
+        Workbenches.init();
+        ConnectedGlass.init();
+        ElytraSlot.init();
 
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
@@ -86,6 +101,9 @@ public final class Essentials {
         Waystones.registerPayloads(registrar);
         Backpacks.registerPayloads(registrar);
         Leashing.registerPayloads(registrar);
+        Sorting.registerPayloads(registrar);
+        VeinMiner.registerPayloads(registrar);
+        ElytraSlot.registerPayloads(registrar);
     }
 
     public static ResourceLocation id(String path) {

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "FDF",
+    "DBD",
+    "FDF"
+  ],
+  "key": {
+    "F": {
+      "item": "minecraft:smooth_stone"
+    },
+    "D": {
+      "item": "minecraft:diamond"
+    },
+    "B": {
+      "item": "ltwessentials:gold_furnace"
+    }
+  },
+  "result": {
+    "id": "ltwessentials:diamond_furnace",
+    "count": 1
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " N ",
+    " B ",
+    " N "
+  ],
+  "key": {
+    "N": {
+      "item": "minecraft:netherite_ingot"
+    },
+    "B": {
+      "item": "ltwessentials:diamond_furnace"
+    }
+  },
+  "result": {
+    "id": "ltwessentials:netherite_furnace",
+    "count": 1
+  }
+}

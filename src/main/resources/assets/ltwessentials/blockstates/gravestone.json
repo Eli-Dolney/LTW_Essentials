@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "ltwessentials:block/gravestone"
+    },
+    "facing=east": {
+      "model": "ltwessentials:block/gravestone",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "ltwessentials:block/gravestone",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "ltwessentials:block/gravestone",
+      "y": 270
+    }
+  }
+}

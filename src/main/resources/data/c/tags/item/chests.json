@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "ltwessentials:iron_chest",
+    "ltwessentials:gold_chest",
+    "ltwessentials:diamond_chest",
+    "ltwessentials:netherite_chest"
+  ]
+}

@@ -254,6 +254,150 @@ def relief_item(x, y, rnd):
     return jitter((110, 168, 76) if (x + y) % 5 else (92, 150, 64), rnd, 7)
 
 
+METALS = {k: v for k, v in TIERS.items() if k != "leather"}
+DYES = {
+    "white": "White", "orange": "Orange", "magenta": "Magenta", "light_blue": "Light Blue", "yellow": "Yellow",
+    "lime": "Lime", "pink": "Pink", "gray": "Gray", "light_gray": "Light Gray", "cyan": "Cyan", "purple": "Purple",
+    "blue": "Blue", "brown": "Brown", "green": "Green", "red": "Red", "black": "Black",
+}
+
+
+def gravestone(x, y, rnd):
+    if rnd.random() < 0.09:
+        return jitter((98, 102, 106), rnd, 5)
+    return jitter((140, 144, 148), rnd, 7)
+
+
+def plate(base, x, y, rnd):
+    """A riveted metal plate: dark rim, a lighter bevel inside it, rivets in the corners."""
+    if x in (0, 15) or y in (0, 15):
+        return jitter(shade(base, 0.55), rnd, 4)
+    if (x, y) in {(2, 2), (13, 2), (2, 13), (13, 13)}:
+        return jitter(shade(base, 1.25), rnd, 4)
+    if x == 1 or y == 1:
+        return jitter(shade(base, 1.15), rnd, 4)
+    if x == 14 or y == 14:
+        return jitter(shade(base, 0.75), rnd, 4)
+    return jitter(base, rnd, 6)
+
+
+def furnace_side(base):
+    def fn(x, y, rnd):
+        if y in (7, 8) and 1 <= x <= 14:
+            return jitter(shade(base, 0.7 if y == 7 else 1.1), rnd, 4)
+        return plate(base, x, y, rnd)
+
+    return fn
+
+
+def furnace_top(base):
+    def fn(x, y, rnd):
+        if 5 <= x <= 10 and 5 <= y <= 10:
+            edge = x in (5, 10) or y in (5, 10)
+            return jitter(shade(base, 0.6 if edge else 0.85), rnd, 4)
+        return plate(base, x, y, rnd)
+
+    return fn
+
+
+def furnace_front(base, lit):
+    def fn(x, y, rnd):
+        # Vent slots above the firebox.
+        if y in (3, 5) and 4 <= x <= 11:
+            return jitter((28, 26, 28), rnd, 3)
+        # The firebox mouth: an arch with a lighter lip round it.
+        mouth = 4 <= x <= 11 and 8 <= y <= 13 and not (y == 8 and x in (4, 11))
+        lip = 3 <= x <= 12 and 7 <= y <= 14 and not (y == 7 and x in (3, 12))
+        if mouth:
+            if not lit:
+                return jitter((24, 22, 24), rnd, 3)
+            heat = (13 - y) / 5.0
+            return jitter((255, int(230 - 120 * heat), int(90 - 70 * heat)), rnd, 10)
+        if lip:
+            return jitter(shade(base, 0.6), rnd, 4)
+        return plate(base, x, y, rnd)
+
+    return fn
+
+
+def chest_side(base, latch):
+    def fn(x, y, rnd):
+        if y in (6, 7):  # where the lid meets the body
+            return jitter(shade(base, 0.5 if y == 6 else 0.8), rnd, 4)
+        if latch and 7 <= x <= 8 and 5 <= y <= 9:
+            return jitter((236, 236, 240) if base[0] > 180 and base[2] < 120 else (238, 206, 92), rnd, 5)
+        if x in (1, 2, 13, 14):  # corner straps
+            return jitter(shade(base, 0.7), rnd, 4)
+        if y in (2, 15):
+            return jitter(shade(base, 0.6), rnd, 4)
+        return jitter(base if y > 7 else shade(base, 1.12), rnd, 6)
+
+    return fn
+
+
+def chest_top(base):
+    def fn(x, y, rnd):
+        if x in (1, 14) or y in (1, 14):
+            return jitter(shade(base, 0.6), rnd, 4)
+        if x in (2, 13) or y in (2, 13):
+            return jitter(shade(base, 0.8), rnd, 4)
+        return jitter(shade(base, 1.12), rnd, 6)
+
+    return fn
+
+
+def workbench_top(x, y, rnd):
+    """Planks with a three by three mat of tiles, each four pixels square, where the grid's items lie."""
+    if 2 <= x <= 13 and 2 <= y <= 13:
+        edge = (x - 2) % 4 in (0, 3) or (y - 2) % 4 in (0, 3)
+        return jitter((112, 84, 48) if edge else (196, 170, 118), rnd, 5)
+    if x in (0, 15) or y in (0, 15):
+        return jitter((96, 70, 38), rnd, 5)
+    return jitter((162, 130, 78), rnd, 6)
+
+
+# Faint diagonal glints, the same in every glass tile so that quarters cut from different tiles still line up.
+GLINTS = {(2, 5), (3, 4), (4, 3), (5, 2), (10, 13), (11, 12), (12, 11), (13, 10), (12, 13), (13, 12)}
+
+
+def glass_tile(kind, stained):
+    """One of the five tiles a connected glass face is assembled from. See ConnectedGlassModel."""
+    def framed(x, y):
+        if kind == "frame":
+            return x in (0, 15) or y in (0, 15)
+        if kind == "along_u":
+            return y in (0, 15)
+        if kind == "along_v":
+            return x in (0, 15)
+        if kind == "dot":
+            return x in (0, 15) and y in (0, 15)
+        return False
+
+    def fn(x, y, rnd):
+        if stained:  # white, coloured in game by the block's dye
+            if framed(x, y):
+                return (255, 255, 255, 225)
+            return (255, 255, 255, 150 if (x, y) in GLINTS else 105)
+        if framed(x, y):
+            return (214, 234, 240, 255)
+        return (236, 246, 250, 255) if (x, y) in GLINTS else CLEAR
+
+    return fn
+
+
+png("block/gravestone", gravestone)
+png("block/workbench_top", workbench_top)
+for metal, color in METALS.items():
+    png(f"block/{metal}_furnace_side", furnace_side(color))
+    png(f"block/{metal}_furnace_top", furnace_top(color))
+    png(f"block/{metal}_furnace_front", furnace_front(color, False))
+    png(f"block/{metal}_furnace_front_on", furnace_front(color, True))
+    png(f"block/{metal}_chest_side", chest_side(color, False))
+    png(f"block/{metal}_chest_front", chest_side(color, True))
+    png(f"block/{metal}_chest_top", chest_top(color))
+for kind in ("frame", "along_u", "along_v", "dot", "none"):
+    png(f"block/glass/clear_{kind}", glass_tile(kind, False))
+    png(f"block/glass/stained_{kind}", glass_tile(kind, True))
 png("block/relief_map", relief_board)
 png("item/relief_map", relief_item)
 png("block/waystone_stone", waystone_stone)
@@ -359,6 +503,88 @@ write(os.path.join(A, "blockstates/relief_map.json"), {"variants": {
     for facing, turn in (("up", {}), ("down", {"x": 180}), ("north", {"x": 90}), ("east", {"x": 90, "y": 90}),
                          ("south", {"x": 90, "y": 180}), ("west", {"x": 90, "y": 270}))}})
 
+FACING = (("north", 0), ("east", 90), ("south", 180), ("west", 270))
+
+
+def turned(model_name, turn):
+    return {"model": model_name, **({"y": turn} if turn else {})}
+
+
+def block_item(name, parent=None):
+    model(os.path.join(A, f"models/item/{name}.json"), {"parent": parent or f"{NS}:block/{name}"})
+
+
+# Gravestone: a base slab, the headstone, and a narrower cap. North is the carved side.
+model(os.path.join(A, "models/block/gravestone.json"), {
+    "parent": "minecraft:block/block",
+    "textures": {"stone": f"{NS}:block/gravestone", "particle": f"{NS}:block/gravestone"},
+    "elements": [
+        {"from": [1, 0, 3], "to": [15, 2, 13], "faces": faces("#stone")},
+        {"from": [3, 2, 6], "to": [13, 13, 10], "faces": faces("#stone", "north south east west up")},
+        {"from": [4, 13, 6], "to": [12, 15, 10], "faces": faces("#stone", "north south east west up")},
+    ],
+})
+write(os.path.join(A, "blockstates/gravestone.json"), {"variants": {
+    f"facing={facing}": turned(f"{NS}:block/gravestone", turn) for facing, turn in FACING}})
+
+for metal in METALS:
+    for lit in ("", "_on"):
+        model(os.path.join(A, f"models/block/{metal}_furnace{lit}.json"), {
+            "parent": "minecraft:block/orientable",
+            "textures": {"top": f"{NS}:block/{metal}_furnace_top", "front": f"{NS}:block/{metal}_furnace_front{lit}",
+                         "side": f"{NS}:block/{metal}_furnace_side"},
+        })
+    write(os.path.join(A, f"blockstates/{metal}_furnace.json"), {"variants": {
+        f"facing={facing},lit={lit}": turned(f"{NS}:block/{metal}_furnace" + ("_on" if lit == "true" else ""), turn)
+        for facing, turn in FACING for lit in ("false", "true")}})
+    block_item(f"{metal}_furnace")
+
+    # Chest: one box two pixels smaller than a block, with a latch on the north side.
+    model(os.path.join(A, f"models/block/{metal}_chest.json"), {
+        "parent": "minecraft:block/block",
+        "textures": {"side": f"{NS}:block/{metal}_chest_side", "front": f"{NS}:block/{metal}_chest_front",
+                     "top": f"{NS}:block/{metal}_chest_top", "particle": f"{NS}:block/{metal}_chest_side"},
+        "elements": [
+            {"from": [1, 0, 1], "to": [15, 14, 15], "faces": {
+                "north": {"texture": "#front"}, "south": {"texture": "#side"}, "east": {"texture": "#side"},
+                "west": {"texture": "#side"}, "up": {"texture": "#top"}, "down": {"texture": "#top"}}},
+            {"from": [7, 7, 0], "to": [9, 11, 1], "faces": {
+                side: {"uv": [7, 5, 9, 9] if side == "north" else [7, 5, 8, 9], "texture": "#front"}
+                for side in ("north", "east", "west", "up", "down")}},
+        ],
+    })
+    write(os.path.join(A, f"blockstates/{metal}_chest.json"), {"variants": {
+        f"facing={facing}": turned(f"{NS}:block/{metal}_chest", turn) for facing, turn in FACING}})
+    block_item(f"{metal}_chest")
+
+# The workbench borrows the crafting table's sides and adds its own top, so the two can be told apart.
+model(os.path.join(A, "models/block/workbench.json"), {
+    "parent": "minecraft:block/cube",
+    "textures": {"particle": "minecraft:block/crafting_table_front", "north": "minecraft:block/crafting_table_front",
+                 "south": "minecraft:block/crafting_table_side", "east": "minecraft:block/crafting_table_side",
+                 "west": "minecraft:block/crafting_table_front", "up": f"{NS}:block/workbench_top",
+                 "down": "minecraft:block/oak_planks"},
+})
+write(os.path.join(A, "blockstates/workbench.json"), {"variants": {"": {"model": f"{NS}:block/workbench"}}})
+block_item("workbench")
+
+# Connected glass. These models are what the item shows; in the world ConnectedGlassModel replaces them.
+model(os.path.join(A, "models/block/connected_glass.json"), {
+    "parent": "minecraft:block/cube_all", "render_type": "minecraft:cutout",
+    "textures": {"all": f"{NS}:block/glass/clear_frame"},
+})
+model(os.path.join(A, "models/block/stained_connected_glass.json"), {
+    "parent": "minecraft:block/block", "render_type": "minecraft:translucent",
+    "textures": {"all": f"{NS}:block/glass/stained_frame", "particle": f"{NS}:block/glass/stained_frame"},
+    "elements": [{"from": [0, 0, 0], "to": [16, 16, 16], "faces": {
+        side: {"texture": "#all", "cullface": side, "tintindex": 0}
+        for side in ("north", "south", "east", "west", "up", "down")}}],
+})
+GLASS = {"connected_glass": "connected_glass", **{f"{dye}_connected_glass": "stained_connected_glass" for dye in DYES}}
+for glass, shape in GLASS.items():
+    write(os.path.join(A, f"blockstates/{glass}.json"), {"variants": {"": {"model": f"{NS}:block/{shape}"}}})
+    block_item(glass, f"{NS}:block/{shape}")
+
 ITEMS = ["relief_map", "waystone", "warp_stone"] + [f"{t}_backpack" for t in TIERS] + [f"{u}_upgrade" for u in UPGRADES]
 for item in ITEMS:
     model(os.path.join(A, f"models/item/{item}.json"),
@@ -377,22 +603,83 @@ write(os.path.join(D, "loot_table/blocks/waystone.json"), {
         }],
     }],
 })
-write(os.path.join(MC, "tags/block/mineable/pickaxe.json"), {"replace": False, "values": [f"{NS}:waystone"]})
 write(os.path.join(D, "loot_table/blocks/relief_map.json"), {
     "type": "minecraft:block",
     "pools": [{"rolls": 1, "entries": [{"type": "minecraft:item", "name": f"{NS}:relief_map"}]}],
 })
-write(os.path.join(MC, "tags/block/mineable/axe.json"), {"replace": False, "values": [f"{NS}:relief_map"]})
 
 
-def shaped(name, pattern, key, result, kind="minecraft:crafting_shaped"):
+def drops_itself(name, keep_name=False):
+    entry = {"type": "minecraft:item", "name": f"{NS}:{name}"}
+    if keep_name:  # a chest or furnace renamed in an anvil keeps its name when broken
+        entry["functions"] = [{"function": "minecraft:copy_components", "source": "block_entity",
+                               "include": ["minecraft:custom_name"]}]
+    write(os.path.join(D, f"loot_table/blocks/{name}.json"), {
+        "type": "minecraft:block",
+        "pools": [{"rolls": 1, "entries": [entry],
+                   "conditions": [{"condition": "minecraft:survives_explosion"}]}],
+    })
+
+
+METAL_BLOCKS = [f"{metal}_{kind}" for metal in METALS for kind in ("furnace", "chest")]
+for name in METAL_BLOCKS:
+    drops_itself(name, keep_name=True)
+drops_itself("workbench")
+for glass in GLASS:
+    drops_itself(glass)
+
+
+def tag(root, path, names):
+    write(os.path.join(root, f"tags/{path}.json"), {"replace": False, "values": [f"{NS}:{n}" for n in names]})
+
+
+COMMON = os.path.join(ROOT, "src/main/resources/data/c")
+tag(MC, "block/mineable/pickaxe", ["waystone", "gravestone"] + METAL_BLOCKS)
+tag(MC, "block/mineable/axe", ["relief_map", "workbench"])
+tag(MC, "block/impermeable", list(GLASS))
+for kind in ("block", "item"):
+    tag(COMMON, f"{kind}/glass_blocks", list(GLASS))
+    tag(COMMON, f"{kind}/player_workstations/crafting_tables", ["workbench"])
+    tag(COMMON, f"{kind}/chests", [f"{metal}_chest" for metal in METALS])
+
+
+def shaped(name, pattern, key, result, kind="minecraft:crafting_shaped", count=1):
     write(os.path.join(D, f"recipe/{name}.json"), {
         "type": kind,
         "category": "misc",
         "pattern": pattern,
         "key": {k: {"item": v} for k, v in key.items()},
-        "result": {"id": result, "count": 1},
+        "result": {"id": result, "count": count},
     })
+
+
+def shapeless(name, ingredients, result, count=1):
+    write(os.path.join(D, f"recipe/{name}.json"), {
+        "type": "minecraft:crafting_shapeless",
+        "category": "misc",
+        "ingredients": [{"item": i} for i in ingredients],
+        "result": {"id": result, "count": count},
+    })
+
+
+# Each grade of furnace and chest is made from the grade below it, starting from the vanilla block.
+RING = ["MMM", "MBM", "MMM"]
+for kind, start, filler in (("furnace", "minecraft:furnace", "minecraft:smooth_stone"), ("chest", "minecraft:chest", "minecraft:glass")):
+    shaped(f"iron_{kind}", RING, {"M": "minecraft:iron_ingot", "B": start}, f"{NS}:iron_{kind}")
+    shaped(f"gold_{kind}", RING, {"M": "minecraft:gold_ingot", "B": f"{NS}:iron_{kind}"}, f"{NS}:gold_{kind}")
+    shaped(f"diamond_{kind}", ["FDF", "DBD", "FDF"],
+           {"F": filler, "D": "minecraft:diamond", "B": f"{NS}:gold_{kind}"}, f"{NS}:diamond_{kind}")
+    shaped(f"netherite_{kind}", [" N ", " B ", " N "],
+           {"N": "minecraft:netherite_ingot", "B": f"{NS}:diamond_{kind}"}, f"{NS}:netherite_{kind}")
+# A crafting table turns into a workbench and back, one for one.
+shapeless("workbench", ["minecraft:crafting_table"], f"{NS}:workbench")
+shapeless("crafting_table_from_workbench", [f"{NS}:workbench"], "minecraft:crafting_table")
+# Four glass make four connected glass. Stained glass keeps its colour, and clear connected glass can be dyed.
+shaped("connected_glass", ["GG", "GG"], {"G": "minecraft:glass"}, f"{NS}:connected_glass", count=4)
+for dye in DYES:
+    shaped(f"{dye}_connected_glass", ["GG", "GG"], {"G": f"minecraft:{dye}_stained_glass"}, f"{NS}:{dye}_connected_glass", count=4)
+    shaped(f"{dye}_connected_glass_from_dye", ["GGG", "GDG", "GGG"],
+           {"G": f"{NS}:connected_glass", "D": f"minecraft:{dye}_dye"}, f"{NS}:{dye}_connected_glass", count=8)
 
 
 shaped("waystone", [" E ", "SAS", "OOO"],
@@ -596,6 +883,24 @@ LANG = {
     "gui.ltwessentials.waypoint_name": "Waypoint %s",
     "gui.ltwessentials.death": "Death",
     "gui.ltwessentials.create": "Create",
+    "block.ltwessentials.gravestone": "Gravestone",
+    "message.ltwessentials.grave_placed": "Your items are in a gravestone at %s, %s, %s.",
+    "message.ltwessentials.grave_not_yours": "This is %s's gravestone.",
+    "gui.ltwessentials.grave_day": "Day %s",
+    "block.ltwessentials.workbench": "Workbench",
+    "tooltip.ltwessentials.workbench": "A crafting table that keeps its items and shows them",
+    "block.ltwessentials.connected_glass": "Connected Glass",
+    "tooltip.ltwessentials.furnace_speed": "Smelts %sx as fast as a furnace",
+    "tooltip.ltwessentials.chest_slots": "%s slots",
+    "key.ltwessentials.sort": "Sort Inventory",
+    "key.ltwessentials.vein_mine": "Vein Mine (hold)",
+    "gui.ltwessentials.sort_hint": "Sort (%s)",
+    "gui.ltwessentials.elytra_slot": "Elytra slot",
 }
+for metal in METALS:
+    LANG[f"block.ltwessentials.{metal}_furnace"] = f"{metal.capitalize()} Furnace"
+    LANG[f"block.ltwessentials.{metal}_chest"] = f"{metal.capitalize()} Chest"
+for dye, label in DYES.items():
+    LANG[f"block.ltwessentials.{dye}_connected_glass"] = f"{label} Connected Glass"
 write(os.path.join(A, "lang/en_us.json"), LANG)
 print("generated assets for", NS)

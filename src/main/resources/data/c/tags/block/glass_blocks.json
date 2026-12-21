@@ -1,0 +1,22 @@
+{
+  "replace": false,
+  "values": [
+    "ltwessentials:connected_glass",
+    "ltwessentials:white_connected_glass",
+    "ltwessentials:orange_connected_glass",
+    "ltwessentials:magenta_connected_glass",
+    "ltwessentials:light_blue_connected_glass",
+    "ltwessentials:yellow_connected_glass",
+    "ltwessentials:lime_connected_glass",
+    "ltwessentials:pink_connected_glass",
+    "ltwessentials:gray_connected_glass",
+    "ltwessentials:light_gray_connected_glass",
+    "ltwessentials:cyan_connected_glass",
+    "ltwessentials:purple_connected_glass",
+    "ltwessentials:blue_connected_glass",
+    "ltwessentials:brown_connected_glass",
+    "ltwessentials:green_connected_glass",
+    "ltwessentials:red_connected_glass",
+    "ltwessentials:black_connected_glass"
+  ]
+}

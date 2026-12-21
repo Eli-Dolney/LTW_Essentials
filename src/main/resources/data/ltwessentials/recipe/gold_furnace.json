@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "MMM",
+    "MBM",
+    "MMM"
+  ],
+  "key": {
+    "M": {
+      "item": "minecraft:gold_ingot"
+    },
+    "B": {
+      "item": "ltwessentials:iron_furnace"
+    }
+  },
+  "result": {
+    "id": "ltwessentials:gold_furnace",
+    "count": 1
+  }
+}
