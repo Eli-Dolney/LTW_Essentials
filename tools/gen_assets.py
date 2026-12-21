@@ -2,6 +2,8 @@
 
 Run from the project root:  python tools/gen_assets.py .
 
+The textures themselves are painted in art.py, next to this file.
+
 Textures and models are art: they are written only when the file is missing, so anything
 redrawn by hand or remodelled in Blockbench is left alone. Pass --force-art to overwrite them
 with the generated placeholders again. Everything else is rewritten on every run.
@@ -9,11 +11,12 @@ with the generated placeholders again. Everything else is rewritten on every run
 import gzip
 import json
 import os
-import random
 import struct
 import sys
 
 from PIL import Image
+
+import art
 
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 FORCE_ART = "--force-art" in sys.argv
@@ -22,14 +25,8 @@ NS = "ltwessentials"
 A = os.path.join(ROOT, "src/main/resources/assets", NS)
 D = os.path.join(ROOT, "src/main/resources/data", NS)
 MC = os.path.join(ROOT, "src/main/resources/data/minecraft")
-
-TIERS = {
-    "leather": (150, 92, 52),
-    "iron": (198, 198, 204),
-    "gold": (238, 196, 60),
-    "diamond": (92, 216, 210),
-    "netherite": (74, 64, 70),
-}
+TIERS = ["leather", "iron", "gold", "diamond", "netherite"]
+METALS = TIERS[1:]
 CLEAR = (0, 0, 0, 0)
 
 
@@ -49,212 +46,6 @@ def model(path, obj):
     if not keep_art(path):
         write(path, obj)
 
-
-def png(name, fn, size=16):
-    if keep_art(os.path.join(A, "textures", name + ".png")):
-        return
-    img = Image.new("RGBA", (size, size))
-    px = img.load()
-    rnd = random.Random(name)
-    for y in range(size):
-        for x in range(size):
-            px[x, y] = fn(x, y, rnd)
-    path = os.path.join(A, "textures", name + ".png")
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    img.save(path)
-
-
-def jitter(c, rnd, amt=8):
-    return tuple(max(0, min(255, v + rnd.randint(-amt, amt))) for v in c[:3]) + (255,)
-
-
-def shade(c, f):
-    return tuple(max(0, min(255, int(v * f))) for v in c[:3])
-
-
-# --- Textures ------------------------------------------------------------------------------------
-def waystone_stone(x, y, rnd):
-    if y % 8 == 7 or (x + (4 if (y // 8) % 2 else 0)) % 8 == 7:
-        return jitter((78, 82, 86), rnd, 4)
-    return jitter((122, 128, 132), rnd, 7)
-
-
-RUNES = {(6, 3), (7, 3), (8, 3), (9, 4), (6, 5), (7, 5), (8, 5), (6, 6), (6, 7), (7, 8), (8, 8), (9, 8),
-         (7, 11), (8, 11), (6, 12), (9, 12), (7, 13), (8, 13)}
-
-
-def waystone_rune(x, y, rnd):
-    if (x, y) in RUNES:
-        return jitter((110, 235, 225), rnd, 10)
-    if x in (3, 12):
-        return jitter((88, 92, 98), rnd, 4)
-    return jitter((112, 118, 124), rnd, 6)
-
-
-def waystone_cap(x, y, rnd):
-    if x in (0, 15) or y in (0, 15):
-        return jitter((60, 64, 70), rnd, 4)
-    return jitter((92, 98, 106), rnd, 5)
-
-
-def waystone_gem(x, y, rnd):
-    d = abs(x - 7.5) + abs(y - 7.5)
-    return jitter((150, 250, 240) if d < 4 else (70, 190, 200), rnd, 8)
-
-
-def waystone_item(x, y, rnd):
-    if 6 <= x <= 9 and y == 1:
-        return jitter((120, 240, 230), rnd, 8)
-    if 4 <= x <= 11 and 2 <= y <= 4:
-        return jitter((88, 94, 102), rnd, 5)
-    if 5 <= x <= 10 and 5 <= y <= 12:
-        if (x, y) in {(7, 6), (8, 7), (7, 8), (8, 9), (7, 10)}:
-            return jitter((110, 235, 225), rnd, 8)
-        return jitter((118, 124, 130), rnd, 6)
-    if 2 <= x <= 13 and 13 <= y <= 14:
-        return jitter((84, 90, 96), rnd, 5)
-    return CLEAR
-
-
-def warp_stone(x, y, rnd):
-    d = abs(x - 7.5) + abs(y - 7.5)
-    if d > 6.5:
-        return CLEAR
-    if d > 5.2:
-        return jitter((70, 40, 120), rnd, 6)
-    if d < 2:
-        return jitter((225, 200, 255), rnd, 8)
-    return jitter((150, 100, 225) if (x + y) % 3 else (175, 130, 240), rnd, 8)
-
-
-def backpack(base):
-    dark = shade(base, 0.62)
-    light = shade(base, 1.18)
-
-    def fn(x, y, rnd):
-        # Carry loop on top.
-        if y in (1, 2) and x in (6, 9) or (y == 1 and 6 <= x <= 9):
-            return jitter(dark, rnd, 4)
-        body = 3 <= x <= 12 and 3 <= y <= 14 and not ((x in (3, 12)) and y in (3, 14))
-        if not body:
-            return CLEAR
-        if x in (3, 12) or y in (3, 14):
-            return jitter(dark, rnd, 4)
-        if y <= 7:  # flap
-            if y == 7:
-                return jitter(dark, rnd, 4)
-            return jitter(light, rnd, 6)
-        if 7 <= x <= 8 and 7 <= y <= 9:  # buckle
-            return jitter((235, 215, 120), rnd, 6)
-        if 5 <= x <= 10 and 10 <= y <= 12:  # front pocket
-            return jitter(dark if y == 10 or x in (5, 10) else shade(base, 0.85), rnd, 4)
-        return jitter(base, rnd, 6)
-
-    return fn
-
-
-def backpack_block(base):
-    """32x32 sheet for the placed and worn backpack. Regions match the UVs in models/block/backpack.json."""
-    dark = shade(base, 0.6)
-    mid = shade(base, 0.82)
-    light = shade(base, 1.16)
-    gold = (235, 215, 120)
-
-    def inside(x, y, rx, ry, w, h):
-        return rx <= x < rx + w and ry <= y < ry + h
-
-    def fn(x, y, rnd):
-        if inside(x, y, 0, 0, 10, 12):  # front
-            if x in (0, 9) or y in (0, 11):
-                return jitter(dark, rnd, 4)
-            if y == 5:
-                return jitter(dark, rnd, 4)
-            if y < 5:
-                return jitter(light, rnd, 5)
-            if 4 <= x <= 5 and 6 <= y <= 7:
-                return jitter(gold, rnd, 5)
-            return jitter(base, rnd, 6)
-        if inside(x, y, 10, 0, 10, 12):  # back
-            edge = x in (10, 19) or y in (0, 11)
-            return jitter(dark if edge else mid, rnd, 5)
-        if inside(x, y, 20, 0, 6, 12):  # side
-            if y in (0, 11) or x in (20, 25):
-                return jitter(dark, rnd, 4)
-            return jitter(light if y < 5 else base, rnd, 6)
-        if inside(x, y, 0, 12, 10, 6):  # top
-            edge = x in (0, 9) or y in (12, 17)
-            return jitter(dark if edge else light, rnd, 5)
-        if inside(x, y, 10, 12, 10, 6):  # bottom
-            return jitter(dark, rnd, 4)
-        if inside(x, y, 0, 18, 6, 5):  # pocket front
-            if x in (0, 5) or y in (18, 22):
-                return jitter(dark, rnd, 4)
-            if y == 19 and 2 <= x <= 3:
-                return jitter(gold, rnd, 5)
-            return jitter(mid, rnd, 5)
-        if inside(x, y, 6, 18, 1, 5) or inside(x, y, 0, 23, 6, 1):  # pocket sides, top and bottom
-            return jitter(dark, rnd, 4)
-        if inside(x, y, 20, 12, 3, 10):  # straps
-            return jitter(dark if x == 22 else shade(base, 0.7), rnd, 4)
-        if inside(x, y, 24, 12, 4, 2):  # handle
-            return jitter(dark, rnd, 4)
-        return CLEAR
-
-    return fn
-
-
-UPGRADES = {
-    "pickup": ((96, 170, 96), ["..##..", "..##..", "######", ".####.", "..##..", "......"]),
-    "magnet": ((200, 70, 70), ["##..##", "##..##", "##..##", "##..##", "######", ".####."]),
-    "feeding": ((214, 150, 70), ["..##..", ".####.", "######", "######", ".####.", "..##.."]),
-    "refill": ((80, 140, 210), [".####.", "#....#", "#..###", "#...#.", "#.....", ".####."]),
-    "everlasting": ((150, 110, 215), [".#..#.", "#.##.#", "#.##.#", "#.##.#", "#.##.#", ".#..#."]),
-}
-
-
-def upgrade_icon(color, glyph):
-    def fn(x, y, rnd):
-        if not (2 <= x <= 13 and 2 <= y <= 13) or (x in (2, 13) and y in (2, 13)):
-            return CLEAR
-        if x in (2, 13) or y in (2, 13):
-            return jitter((58, 60, 66), rnd, 4)
-        if x in (3, 12) or y in (3, 12):
-            return jitter((176, 180, 188), rnd, 5)
-        gx, gy = x - 5, y - 5
-        if 0 <= gx < 6 and 0 <= gy < 6 and glyph[gy][gx] == "#":
-            return jitter(color, rnd, 8)
-        return jitter((224, 226, 230), rnd, 4)
-
-    return fn
-
-
-def relief_board(x, y, rnd):
-    """The board a relief map stands on: a wooden frame around parchment."""
-    if x in (0, 15) or y in (0, 15):
-        return jitter((92, 62, 34), rnd, 6)
-    if x in (1, 14) or y in (1, 14):
-        return jitter((134, 96, 54), rnd, 6)
-    return jitter((217, 201, 160), rnd, 5)
-
-
-def relief_item(x, y, rnd):
-    """A framed scrap of country: meadow, a river, a snow-capped hill with its shaded side."""
-    if not (1 <= x <= 14 and 1 <= y <= 14):
-        return CLEAR
-    if x in (1, 14) or y in (1, 14):
-        return jitter((92, 62, 34), rnd, 6)
-    if abs((x - 3) - (13 - y) * 0.6) < 1.1:
-        return jitter((64, 118, 228), rnd, 8)
-    dx, dy = x - 9.5, y - 6.5
-    peak = dx * dx + dy * dy
-    if peak < 2.2:
-        return jitter((244, 246, 250), rnd, 4)
-    if peak < 9.5:
-        return jitter((126, 128, 132) if dx + dy > 0 else (164, 166, 170), rnd, 6)
-    return jitter((110, 168, 76) if (x + y) % 5 else (92, 150, 64), rnd, 7)
-
-
-METALS = {k: v for k, v in TIERS.items() if k != "leather"}
 DYES = {
     "white": "White", "orange": "Orange", "magenta": "Magenta", "light_blue": "Light Blue", "yellow": "Yellow",
     "lime": "Lime", "pink": "Pink", "gray": "Gray", "light_gray": "Light Gray", "cyan": "Cyan", "purple": "Purple",
@@ -262,100 +53,7 @@ DYES = {
 }
 
 
-def gravestone(x, y, rnd):
-    if rnd.random() < 0.09:
-        return jitter((98, 102, 106), rnd, 5)
-    return jitter((140, 144, 148), rnd, 7)
-
-
-def plate(base, x, y, rnd):
-    """A riveted metal plate: dark rim, a lighter bevel inside it, rivets in the corners."""
-    if x in (0, 15) or y in (0, 15):
-        return jitter(shade(base, 0.55), rnd, 4)
-    if (x, y) in {(2, 2), (13, 2), (2, 13), (13, 13)}:
-        return jitter(shade(base, 1.25), rnd, 4)
-    if x == 1 or y == 1:
-        return jitter(shade(base, 1.15), rnd, 4)
-    if x == 14 or y == 14:
-        return jitter(shade(base, 0.75), rnd, 4)
-    return jitter(base, rnd, 6)
-
-
-def furnace_side(base):
-    def fn(x, y, rnd):
-        if y in (7, 8) and 1 <= x <= 14:
-            return jitter(shade(base, 0.7 if y == 7 else 1.1), rnd, 4)
-        return plate(base, x, y, rnd)
-
-    return fn
-
-
-def furnace_top(base):
-    def fn(x, y, rnd):
-        if 5 <= x <= 10 and 5 <= y <= 10:
-            edge = x in (5, 10) or y in (5, 10)
-            return jitter(shade(base, 0.6 if edge else 0.85), rnd, 4)
-        return plate(base, x, y, rnd)
-
-    return fn
-
-
-def furnace_front(base, lit):
-    def fn(x, y, rnd):
-        # Vent slots above the firebox.
-        if y in (3, 5) and 4 <= x <= 11:
-            return jitter((28, 26, 28), rnd, 3)
-        # The firebox mouth: an arch with a lighter lip round it.
-        mouth = 4 <= x <= 11 and 8 <= y <= 13 and not (y == 8 and x in (4, 11))
-        lip = 3 <= x <= 12 and 7 <= y <= 14 and not (y == 7 and x in (3, 12))
-        if mouth:
-            if not lit:
-                return jitter((24, 22, 24), rnd, 3)
-            heat = (13 - y) / 5.0
-            return jitter((255, int(230 - 120 * heat), int(90 - 70 * heat)), rnd, 10)
-        if lip:
-            return jitter(shade(base, 0.6), rnd, 4)
-        return plate(base, x, y, rnd)
-
-    return fn
-
-
-def chest_side(base, latch):
-    def fn(x, y, rnd):
-        if y in (6, 7):  # where the lid meets the body
-            return jitter(shade(base, 0.5 if y == 6 else 0.8), rnd, 4)
-        if latch and 7 <= x <= 8 and 5 <= y <= 9:
-            return jitter((236, 236, 240) if base[0] > 180 and base[2] < 120 else (238, 206, 92), rnd, 5)
-        if x in (1, 2, 13, 14):  # corner straps
-            return jitter(shade(base, 0.7), rnd, 4)
-        if y in (2, 15):
-            return jitter(shade(base, 0.6), rnd, 4)
-        return jitter(base if y > 7 else shade(base, 1.12), rnd, 6)
-
-    return fn
-
-
-def chest_top(base):
-    def fn(x, y, rnd):
-        if x in (1, 14) or y in (1, 14):
-            return jitter(shade(base, 0.6), rnd, 4)
-        if x in (2, 13) or y in (2, 13):
-            return jitter(shade(base, 0.8), rnd, 4)
-        return jitter(shade(base, 1.12), rnd, 6)
-
-    return fn
-
-
-def workbench_top(x, y, rnd):
-    """Planks with a three by three mat of tiles, each four pixels square, where the grid's items lie."""
-    if 2 <= x <= 13 and 2 <= y <= 13:
-        edge = (x - 2) % 4 in (0, 3) or (y - 2) % 4 in (0, 3)
-        return jitter((112, 84, 48) if edge else (196, 170, 118), rnd, 5)
-    if x in (0, 15) or y in (0, 15):
-        return jitter((96, 70, 38), rnd, 5)
-    return jitter((162, 130, 78), rnd, 6)
-
-
+# --- Textures ------------------------------------------------------------------------------------
 # Faint diagonal glints, the same in every glass tile so that quarters cut from different tiles still line up.
 GLINTS = {(2, 5), (3, 4), (4, 3), (5, 2), (10, 13), (11, 12), (12, 11), (13, 10), (12, 13), (13, 12)}
 
@@ -373,7 +71,7 @@ def glass_tile(kind, stained):
             return x in (0, 15) and y in (0, 15)
         return False
 
-    def fn(x, y, rnd):
+    def fn(x, y):
         if stained:  # white, coloured in game by the block's dye
             if framed(x, y):
                 return (255, 255, 255, 225)
@@ -385,187 +83,283 @@ def glass_tile(kind, stained):
     return fn
 
 
-png("block/gravestone", gravestone)
-png("block/workbench_top", workbench_top)
-for metal, color in METALS.items():
-    png(f"block/{metal}_furnace_side", furnace_side(color))
-    png(f"block/{metal}_furnace_top", furnace_top(color))
-    png(f"block/{metal}_furnace_front", furnace_front(color, False))
-    png(f"block/{metal}_furnace_front_on", furnace_front(color, True))
-    png(f"block/{metal}_chest_side", chest_side(color, False))
-    png(f"block/{metal}_chest_front", chest_side(color, True))
-    png(f"block/{metal}_chest_top", chest_top(color))
+def save(name, img):
+    path = os.path.join(A, "textures", name + ".png")
+    if not keep_art(path):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        img.save(path)
+
+
+def save_tile(name, fn):
+    img = Image.new("RGBA", (16, 16))
+    img.putdata([fn(x, y) for y in range(16) for x in range(16)])
+    save(name, img)
+
+
+for name, canvas in art.textures().items():
+    save(name, canvas.img)
 for kind in ("frame", "along_u", "along_v", "dot", "none"):
-    png(f"block/glass/clear_{kind}", glass_tile(kind, False))
-    png(f"block/glass/stained_{kind}", glass_tile(kind, True))
-png("block/relief_map", relief_board)
-png("item/relief_map", relief_item)
-png("block/waystone_stone", waystone_stone)
-png("block/waystone_rune", waystone_rune)
-png("block/waystone_cap", waystone_cap)
-png("block/waystone_gem", waystone_gem)
-png("item/waystone", waystone_item)
-png("item/warp_stone", warp_stone)
-for tier, color in TIERS.items():
-    png(f"item/{tier}_backpack", backpack(color))
-    png(f"block/{tier}_backpack", backpack_block(color), 32)
-for upgrade, (color, glyph) in UPGRADES.items():
-    png(f"item/{upgrade}_upgrade", upgrade_icon(color, glyph))
+    save_tile(f"block/glass/clear_{kind}", glass_tile(kind, False))
+    save_tile(f"block/glass/stained_{kind}", glass_tile(kind, True))
 
 
 # --- Models and blockstates ----------------------------------------------------------------------
-def faces(texture, names="north south east west up down"):
-    return {n: {"texture": texture} for n in names.split()}
-
-
-def sides(texture, rect):
-    return {n: {"uv": rect, "texture": texture} for n in ("north", "south", "east", "west")}
-
-
-TEX = {
-    "particle": f"{NS}:block/waystone_stone",
-    "stone": f"{NS}:block/waystone_stone",
-    "rune": f"{NS}:block/waystone_rune",
-    "cap": f"{NS}:block/waystone_cap",
-    "gem": f"{NS}:block/waystone_gem",
-}
-# The lower half's model is the whole two-block pillar (y 0 to 32), so it opens as one piece in
-# Blockbench. The upper half draws nothing; it only supplies break particles.
-model(os.path.join(A, "models/block/waystone_lower.json"), {
-    "parent": "minecraft:block/block",
-    "textures": TEX,
-    "elements": [
-        {"from": [0, 0, 0], "to": [16, 4, 16], "faces": faces("#stone")},
-        {"from": [3, 4, 3], "to": [13, 16, 13], "faces": faces("#rune", "north south east west")},
-        # Above y 16 the game cannot work the UVs out from the box, so they are spelled out.
-        {"from": [3, 16, 3], "to": [13, 25, 13], "faces": sides("#rune", [3, 7, 13, 16])},
-        {"from": [2, 25, 2], "to": [14, 29, 14],
-         "faces": {**sides("#cap", [2, 3, 14, 7]), "up": {"uv": [2, 2, 14, 14], "texture": "#cap"},
-                   "down": {"uv": [2, 2, 14, 14], "texture": "#cap"}}},
-        {"from": [5, 29, 5], "to": [11, 32, 11],
-         "faces": {**sides("#gem", [5, 0, 11, 3]), "up": {"uv": [5, 5, 11, 11], "texture": "#gem"}}},
-    ],
-})
-model(os.path.join(A, "models/block/waystone_upper.json"), {"textures": {"particle": f"{NS}:block/waystone_stone"}})
-
-
-def uv(x, y, w, h):
-    """Pixel rectangle on the 32x32 backpack sheet as model UVs, which always run 0 to 16."""
-    return [x / 2, y / 2, (x + w) / 2, (y + h) / 2]
-
-
-def box(start, end, **sides):
-    return {"from": start, "to": end,
-            "faces": {side: {"uv": rect, "texture": "#pack"} for side, rect in sides.items()}}
-
-
-# One shape for every tier; each tier's model only swaps the texture. North is the buckle side.
-STRAP = dict(south=uv(20, 12, 2, 10), east=uv(22, 12, 1, 10), west=uv(22, 12, 1, 10), up=uv(20, 12, 2, 1), down=uv(20, 12, 2, 1))
-model(os.path.join(A, "models/block/backpack.json"), {
-    "parent": "minecraft:block/block",
-    "textures": {"pack": f"{NS}:block/leather_backpack", "particle": "#pack"},
-    "elements": [
-        box([3, 0, 5], [13, 12, 11], north=uv(0, 0, 10, 12), south=uv(10, 0, 10, 12), east=uv(20, 0, 6, 12),
-            west=uv(20, 0, 6, 12), up=uv(0, 12, 10, 6), down=uv(10, 12, 10, 6)),
-        box([5, 1, 4], [11, 6, 5], north=uv(0, 18, 6, 5), east=uv(6, 18, 1, 5), west=uv(6, 18, 1, 5),
-            up=uv(0, 23, 6, 1), down=uv(0, 23, 6, 1)),
-        box([4, 1, 11], [6, 11, 12], **STRAP),
-        box([10, 1, 11], [12, 11, 12], **STRAP),
-        box([6, 12, 7], [10, 13, 9], north=uv(24, 12, 4, 1), south=uv(24, 12, 4, 1), east=uv(24, 12, 2, 1),
-            west=uv(24, 12, 2, 1), up=uv(24, 12, 4, 2)),
-    ],
-})
-for tier in TIERS:
-    model(os.path.join(A, f"models/block/{tier}_backpack.json"),
-          {"parent": f"{NS}:block/backpack", "textures": {"pack": f"{NS}:block/{tier}_backpack"}})
-    write(os.path.join(A, f"blockstates/{tier}_backpack.json"), {"variants": {
-        f"facing={facing}": {"model": f"{NS}:block/{tier}_backpack", **({"y": turn} if turn else {})}
-        for facing, turn in (("north", 0), ("east", 90), ("south", 180), ("west", 270))}})
-write(os.path.join(A, "blockstates/waystone.json"), {"variants": {
-    "half=lower": {"model": f"{NS}:block/waystone_lower"},
-    "half=upper": {"model": f"{NS}:block/waystone_upper"},
-}})
-# The relief map's board. The terrain on top is drawn by code (ReliefMapRenderer), not by this model.
-RELIEF = {"board": f"{NS}:block/relief_map", "particle": f"{NS}:block/relief_map"}
-model(os.path.join(A, "models/block/relief_map.json"), {
-    "parent": "minecraft:block/block",
-    "textures": RELIEF,
-    "elements": [
-        {"from": [0, 0, 0], "to": [16, 1, 16], "faces": faces("#board")},
-        {"from": [0, 1, 0], "to": [16, 2, 1], "faces": faces("#board", "north south east west up")},
-        {"from": [0, 1, 15], "to": [16, 2, 16], "faces": faces("#board", "north south east west up")},
-        {"from": [0, 1, 1], "to": [1, 2, 15], "faces": faces("#board", "east west up")},
-        {"from": [15, 1, 1], "to": [16, 2, 15], "faces": faces("#board", "east west up")},
-    ],
-})
-write(os.path.join(A, "blockstates/relief_map.json"), {"variants": {
-    f"facing={facing}": {"model": f"{NS}:block/relief_map", **turn}
-    for facing, turn in (("up", {}), ("down", {"x": 180}), ("north", {"x": 90}), ("east", {"x": 90, "y": 90}),
-                         ("south", {"x": 90, "y": 180}), ("west", {"x": 90, "y": 270}))}})
-
+SIDES = "north south east west"
+ALL = SIDES + " up down"
 FACING = (("north", 0), ("east", 90), ("south", 180), ("west", 270))
+GLOW = {"block_light": 15, "sky_light": 15, "ambient_occlusion": False}
+
+
+def faces(texture, names=ALL, uv=None, cull=False):
+    """Faces that share a texture. Without ``uv`` the game projects the texture straight through the block."""
+    return {n: {**({"uv": uv} if uv else {}), "texture": texture, **({"cullface": n} if cull else {})} for n in names.split()}
+
+
+def box(start, end, *groups, **extra):
+    """One element. Later groups of faces win over earlier ones."""
+    merged = {}
+    for group in groups:
+        merged.update(group)
+    return {"from": start, "to": end, **extra, "faces": merged}
+
+
+def block_model(name, textures, elements=None, parent="minecraft:block/block", **extra):
+    model(os.path.join(A, f"models/block/{name}.json"),
+          {"parent": parent, **extra, "textures": textures, **({"elements": elements} if elements else {})})
+
+
+def item_model(name, obj):
+    model(os.path.join(A, f"models/item/{name}.json"), obj)
+
+
+def block_item(name, parent=None):
+    item_model(name, {"parent": parent or f"{NS}:block/{name}"})
+
+
+def tex(name):
+    return f"{NS}:block/{name}"
 
 
 def turned(model_name, turn):
     return {"model": model_name, **({"y": turn} if turn else {})}
 
 
-def block_item(name, parent=None):
-    model(os.path.join(A, f"models/item/{name}.json"), {"parent": parent or f"{NS}:block/{name}"})
+def facing_state(name, target=None):
+    write(os.path.join(A, f"blockstates/{name}.json"), {"variants": {
+        f"facing={facing}": turned(tex(target or name), turn) for facing, turn in FACING}})
 
 
-# Gravestone: a base slab, the headstone, and a narrower cap. North is the carved side.
-model(os.path.join(A, "models/block/gravestone.json"), {
-    "parent": "minecraft:block/block",
-    "textures": {"stone": f"{NS}:block/gravestone", "particle": f"{NS}:block/gravestone"},
-    "elements": [
-        {"from": [1, 0, 3], "to": [15, 2, 13], "faces": faces("#stone")},
-        {"from": [3, 2, 6], "to": [13, 13, 10], "faces": faces("#stone", "north south east west up")},
-        {"from": [4, 13, 6], "to": [12, 15, 10], "faces": faces("#stone", "north south east west up")},
-    ],
+def sheet(x, y, w, h):
+    """Pixel rectangle on a 32x32 sheet as model UVs, which always run 0 to 16."""
+    return [x / 2, y / 2, (x + w) / 2, (y + h) / 2]
+
+
+# Waystone. The lower half's model is the whole two-block pillar (y 0 to 32), so it opens as one piece in
+# Blockbench. The upper half draws nothing; it only supplies break particles. The crystal and the light in
+# the runes depend on who is looking, so WaystoneRenderer draws them from the two models after this one.
+def runes(glow_only=False, **extra):
+    grow = 0.02 if glow_only else 0
+    uv = sheet(16, 0, 8, 17) if glow_only else sheet(0, 0, 8, 17)
+    group = faces("#pillar", SIDES, uv)
+    if glow_only:
+        for face in group.values():
+            face["tintindex"] = 0
+    return box([4 - grow, 5, 4 - grow], [12 + grow, 22, 12 + grow], group, **extra)
+
+
+WAYSTONE_TEX = {"particle": tex("waystone_stone"), "stone": tex("waystone_stone"), "pillar": tex("waystone")}
+WAYSTONE = [
+    box([0, 0, 0], [16, 3, 16], faces("#stone")),
+    box([2, 3, 2], [14, 5, 14], faces("#stone", SIDES, [2, 13, 14, 15]), faces("#stone", "up", [2, 2, 14, 14])),
+    runes(),
+    *[box([x, 5, z], [x + 2, 22, z + 2], faces("#pillar", SIDES, sheet(8, 0, 2, 17))) for x in (3, 11) for z in (3, 11)],
+    box([2, 22, 2], [14, 24, 14], faces("#pillar", SIDES, sheet(0, 18, 12, 2)), faces("#stone", "up down", [2, 2, 14, 14])),
+    *[box([x, 24, z], [x + 2, 28, z + 2], faces("#pillar", SIDES, sheet(10, 0, 2, 4)), faces("#pillar", "up", sheet(10, 0, 2, 1)))
+      for x in (2, 12) for z in (2, 12)],
+]
+block_model("waystone_lower", WAYSTONE_TEX, WAYSTONE)
+model(os.path.join(A, "models/block/waystone_upper.json"), {"textures": {"particle": tex("waystone_stone")}})
+block_model("waystone_runes", {"pillar": tex("waystone"), "particle": tex("waystone_stone")}, [runes(glow_only=True)])
+CRYSTAL = faces("#gem", ALL, [0, 0, 8, 8])
+block_model("waystone_crystal", {"gem": tex("waystone_gem"), "particle": tex("waystone_gem")}, [
+    box([5.5, 5.5, 5.5], [10.5, 10.5, 10.5], {n: {**f, "tintindex": 0} for n, f in CRYSTAL.items()})])
+write(os.path.join(A, "blockstates/waystone.json"), {"variants": {
+    "half=lower": {"model": tex("waystone_lower")},
+    "half=upper": {"model": tex("waystone_upper")},
+}})
+# In the hand there is no renderer to add the crystal, so the item's model has its own, already coloured.
+TEAL = {**GLOW, "color": "FF5CF0E6"}
+
+
+def display(gui, hand, ground, fixed, lift=0.0, gui_y=0.0):
+    return {
+        "gui": {"rotation": [30, 225, 0], "translation": [0, gui_y, 0], "scale": [gui] * 3},
+        "ground": {"translation": [0, 3, 0], "scale": [ground] * 3},
+        "fixed": {"rotation": [0, 180, 0], "translation": [0, lift, 0], "scale": [fixed] * 3},
+        "thirdperson_righthand": {"rotation": [75, 45, 0], "translation": [0, 2.5 + lift, 0], "scale": [hand] * 3},
+        "firstperson_righthand": {"rotation": [0, 45, 0], "translation": [0, lift, 0], "scale": [hand] * 3},
+        "firstperson_lefthand": {"rotation": [0, 225, 0], "translation": [0, lift, 0], "scale": [hand] * 3},
+    }
+
+
+item_model("waystone", {
+    "parent": "minecraft:block/block", "render_type": "minecraft:cutout",
+    "textures": {**WAYSTONE_TEX, "gem": tex("waystone_gem")},
+    "elements": WAYSTONE + [
+        runes(glow_only=True, neoforge_data=TEAL),
+        box([5.5, 25.5, 5.5], [10.5, 30.5, 10.5], CRYSTAL, neoforge_data=TEAL,
+            rotation={"origin": [8, 28, 8], "axis": "y", "angle": 45})],
+    "display": display(0.42, 0.28, 0.2, 0.36, -2.5, -3.0),
 })
-write(os.path.join(A, "blockstates/gravestone.json"), {"variants": {
-    f"facing={facing}": turned(f"{NS}:block/gravestone", turn) for facing, turn in FACING}})
+
+# Backpack. One shape for every tier; each tier's model only swaps the texture. North is the buckle side.
+PACK = {name: sheet(*rect) for name, rect in {
+    "front": (0, 0, 10, 9), "back": (10, 0, 10, 9), "side": (20, 0, 6, 9), "bottom": (0, 9, 10, 6),
+    "flap_front": (10, 9, 11, 5), "flap_side": (21, 9, 7, 5), "flap_top": (0, 15, 11, 7),
+    "pocket": (11, 15, 6, 5), "pocket_edge": (17, 15, 2, 5), "pocket_side": (19, 15, 4, 5), "pocket_top": (11, 20, 6, 2),
+    "strap": (23, 14, 2, 10), "strap_edge": (25, 14, 1, 10), "roll": (0, 22, 12, 3), "roll_end": (12, 22, 3, 3),
+    "clasp": (26, 0, 2, 3), "cap": (26, 3, 2, 2),
+}.items()}
+
+
+def pack(names, region):
+    return faces("#pack", names, PACK[region])
+
+
+block_model("backpack", {"pack": tex("leather_backpack"), "particle": "#pack"}, [
+    box([3, 0, 5], [13, 9, 11], pack("north", "front"), pack("south", "back"), pack("east west", "side"), pack("down", "bottom")),
+    box([2.5, 7.8, 4.5], [13.5, 12.5, 11.3], pack("north south", "flap_front"), pack("east west", "flap_side"),
+        pack("up", "flap_top"), pack("down", "bottom")),
+    box([5, 0.8, 3.4], [11, 5.8, 5], pack("north", "pocket"), pack("east west", "pocket_edge"), pack("up down", "pocket_top")),
+    box([1.4, 0.6, 6], [3, 5.6, 10], pack("west", "pocket_side"), pack("north south", "pocket_edge"), pack("up down", "pocket_top")),
+    box([13, 0.6, 6], [14.6, 5.6, 10], pack("east", "pocket_side"), pack("north south", "pocket_edge"), pack("up down", "pocket_top")),
+    box([7, 6.6, 3.9], [9, 9.6, 4.6], pack(ALL, "clasp")),
+    box([2.2, 7.5, 4.2], [4.2, 9.5, 6.2], pack(ALL, "cap")),
+    box([11.8, 7.5, 4.2], [13.8, 9.5, 6.2], pack(ALL, "cap")),
+    box([2, 12.5, 6.4], [14, 15.5, 9.4], pack("north south up down", "roll"), pack("east west", "roll_end")),
+    *[box([x, 1, 11], [x + 2, 11, 12], pack("south", "strap"), pack("east west", "strap_edge"), pack("up down", "clasp"))
+      for x in (4, 10)],
+])
+for tier in TIERS:
+    block_model(f"{tier}_backpack", {"pack": tex(f"{tier}_backpack")}, parent=tex("backpack"))
+    facing_state(f"{tier}_backpack")
+    item_model(f"{tier}_backpack", {"parent": tex(f"{tier}_backpack"), "display": display(0.82, 0.5, 0.4, 0.75)})
+
+# The relief map's board. The terrain on top is drawn by code (ReliefMapRenderer), not by this model.
+block_model("relief_map", {"board": tex("relief_map"), "particle": tex("relief_map")}, [
+    box([0, 0, 0], [16, 1, 16], faces("#board")),
+    box([0, 1, 0], [16, 2, 1], faces("#board", SIDES + " up")),
+    box([0, 1, 15], [16, 2, 16], faces("#board", SIDES + " up")),
+    box([0, 1, 1], [1, 2, 15], faces("#board", "east west up")),
+    box([15, 1, 1], [16, 2, 15], faces("#board", "east west up")),
+])
+write(os.path.join(A, "blockstates/relief_map.json"), {"variants": {
+    f"facing={facing}": {"model": f"{NS}:block/relief_map", **turn}
+    for facing, turn in (("up", {}), ("down", {"x": 180}), ("north", {"x": 90}), ("east", {"x": 90, "y": 90}),
+                         ("south", {"x": 90, "y": 180}), ("west", {"x": 90, "y": 270}))}})
+
+# Gravestone: two steps, a headstone with a rounded top, a mound of turned earth and a flower. North is the front.
+FLOWER = faces("#flower", "north south", [0, 0, 16, 16])
+block_model("gravestone", {
+    "stone": tex("gravestone"), "face": tex("gravestone_face"), "earth": "minecraft:block/coarse_dirt",
+    "flower": "minecraft:block/poppy", "particle": tex("gravestone")}, [
+    box([1, 0, 3], [15, 2, 13], faces("#stone")),
+    box([2, 2, 5], [14, 3, 11], faces("#stone", SIDES + " up")),
+    box([3, 3, 6], [13, 12, 10], faces("#stone", "east west up"), faces("#face", "north south")),
+    box([4, 12, 6], [12, 14, 10], faces("#stone", "east west up"), faces("#face", "north south")),
+    box([5, 14, 6], [11, 15, 10], faces("#stone", "east west up"), faces("#face", "north south")),
+    box([3, 0, 0.5], [13, 1, 3], faces("#earth", "north east west up")),
+    box([0.5, 1.5, 4], [6.5, 7.5, 4], FLOWER, shade=False, rotation={"origin": [3.5, 2, 4], "axis": "y", "angle": 45}),
+    box([0.5, 1.5, 4], [6.5, 7.5, 4], FLOWER, shade=False, rotation={"origin": [3.5, 2, 4], "axis": "y", "angle": -45}),
+], render_type="minecraft:cutout")
+facing_state("gravestone")
+
+# Metal furnace: a full block with a firebox cut six pixels into the front, and a lip and grille over it.
+RAIL, BAR, CAP, LATCH = [0, 9, 10, 11], [7, 0, 8, 7], [0, 0, 3, 3], [4, 0, 6, 4]
+
+
+def outer(names):
+    return {**faces("#side", names, cull=True), **({"up": {"texture": "#top", "cullface": "up"}} if "up" in names.split() else {}),
+            **({"down": {"texture": "#top", "cullface": "down"}} if "down" in names.split() else {})}
+
+
+FRONT = faces("#front", "north", cull=True)
+FURNACE = [
+    box([0, 0, 6], [16, 16, 16], outer("south east west up down"), faces("#inside", "north")),
+    box([0, 0, 0], [16, 2, 6], FRONT, outer("east west down"), faces("#inside", "up")),
+    box([0, 9, 0], [16, 16, 6], FRONT, outer("east west up"), faces("#inside", "down")),
+    box([0, 2, 0], [4, 9, 6], FRONT, outer("west"), faces("#inside", "east")),
+    box([12, 2, 0], [16, 9, 6], FRONT, outer("east"), faces("#inside", "west")),
+    box([3, 9, -0.6], [13, 10, 0.4], faces("#trim", ALL, RAIL)),
+    box([3, 1.2, -0.6], [13, 2.2, 0.4], faces("#trim", ALL, RAIL)),
+    *[box([x, 2, 0.6], [x + 0.8, 9, 1.4], faces("#trim", SIDES, BAR)) for x in (5.4, 7.6, 9.8)],
+]
+FIRE = [
+    box([4, 2, 1.8], [12, 2.6, 6], faces("#embers", "north up"), neoforge_data=GLOW),
+    box([4, 2.4, 3], [12, 9, 3], faces("#fire", "north", [0, 2, 16, 16]), shade=False, neoforge_data=GLOW),
+    box([4, 2.4, 4.8], [12, 9, 4.8], faces("#fire", "north", [16, 0, 0, 16]), shade=False, neoforge_data=GLOW),
+]
+FURNACE_TEX = {"particle": "#side", "inside": tex("furnace_inside")}
+block_model("metal_furnace", FURNACE_TEX, FURNACE)
+block_model("metal_furnace_on", {**FURNACE_TEX, "fire": "minecraft:block/campfire_fire", "embers": "minecraft:block/magma"},
+            FURNACE + FIRE, render_type="minecraft:cutout")
+
+# Metal chest. The body and lid are separate models so that ChestRenderer can swing the lid; the item uses
+# both at once. The body is hollow, for when the lid is up.
+def caps(y):
+    return [box([x, y, z], [x + 3, y + 3, z + 3], faces("#trim", ALL, CAP)) for x in (0.6, 12.4) for z in (0.6, 12.4)]
+
+
+RIM = [1, 7, 15, 8]
+CHEST_BODY = [
+    box([1, 0, 1], [15, 1, 15], faces("#top", "down"), faces("#inside", "up")),
+    box([1, 0, 1], [15, 9, 2], faces("#front", "north"), faces("#inside", "south"), faces("#side", "up", RIM)),
+    box([1, 0, 14], [15, 9, 15], faces("#side", "south"), faces("#inside", "north"), faces("#side", "up", RIM)),
+    box([1, 0, 1], [2, 9, 15], faces("#side", "west"), faces("#inside", "east"), faces("#side", "up", RIM)),
+    box([14, 0, 1], [15, 9, 15], faces("#side", "east"), faces("#inside", "west"), faces("#side", "up", RIM)),
+    *caps(-0.0),
+]
+CHEST_LID = [
+    box([1, 9, 1], [15, 14, 15], faces("#side", SIDES), faces("#front", "north"), faces("#top", "up"), faces("#inside", "down")),
+    *caps(11.4),
+    box([7, 7, 0], [9, 11, 1], faces("#trim", ALL, LATCH)),
+]
+CHEST_TEX = {"particle": "#side", "inside": tex("chest_inside")}
+block_model("metal_chest", CHEST_TEX, CHEST_BODY + CHEST_LID)
+block_model("metal_chest_body", CHEST_TEX, CHEST_BODY)
+block_model("metal_chest_lid", CHEST_TEX, CHEST_LID)
 
 for metal in METALS:
     for lit in ("", "_on"):
-        model(os.path.join(A, f"models/block/{metal}_furnace{lit}.json"), {
-            "parent": "minecraft:block/orientable",
-            "textures": {"top": f"{NS}:block/{metal}_furnace_top", "front": f"{NS}:block/{metal}_furnace_front{lit}",
-                         "side": f"{NS}:block/{metal}_furnace_side"},
-        })
+        block_model(f"{metal}_furnace{lit}", {
+            "top": tex(f"{metal}_furnace_top"), "front": tex(f"{metal}_furnace_front{lit}"), "side": tex(f"{metal}_furnace_side"),
+            "trim": tex(f"{metal}_trim")}, parent=tex(f"metal_furnace{lit}"))
     write(os.path.join(A, f"blockstates/{metal}_furnace.json"), {"variants": {
-        f"facing={facing},lit={lit}": turned(f"{NS}:block/{metal}_furnace" + ("_on" if lit == "true" else ""), turn)
+        f"facing={facing},lit={lit}": turned(tex(f"{metal}_furnace") + ("_on" if lit == "true" else ""), turn)
         for facing, turn in FACING for lit in ("false", "true")}})
     block_item(f"{metal}_furnace")
-
-    # Chest: one box two pixels smaller than a block, with a latch on the north side.
-    model(os.path.join(A, f"models/block/{metal}_chest.json"), {
-        "parent": "minecraft:block/block",
-        "textures": {"side": f"{NS}:block/{metal}_chest_side", "front": f"{NS}:block/{metal}_chest_front",
-                     "top": f"{NS}:block/{metal}_chest_top", "particle": f"{NS}:block/{metal}_chest_side"},
-        "elements": [
-            {"from": [1, 0, 1], "to": [15, 14, 15], "faces": {
-                "north": {"texture": "#front"}, "south": {"texture": "#side"}, "east": {"texture": "#side"},
-                "west": {"texture": "#side"}, "up": {"texture": "#top"}, "down": {"texture": "#top"}}},
-            {"from": [7, 7, 0], "to": [9, 11, 1], "faces": {
-                side: {"uv": [7, 5, 9, 9] if side == "north" else [7, 5, 8, 9], "texture": "#front"}
-                for side in ("north", "east", "west", "up", "down")}},
-        ],
-    })
-    write(os.path.join(A, f"blockstates/{metal}_chest.json"), {"variants": {
-        f"facing={facing}": turned(f"{NS}:block/{metal}_chest", turn) for facing, turn in FACING}})
+    for part in ("", "_body", "_lid"):
+        block_model(f"{metal}_chest{part}", {
+            "side": tex(f"{metal}_chest_side"), "front": tex(f"{metal}_chest_front"), "top": tex(f"{metal}_chest_top"),
+            "trim": tex(f"{metal}_trim")}, parent=tex(f"metal_chest{part}"))
+    facing_state(f"{metal}_chest")
     block_item(f"{metal}_chest")
 
-# The workbench borrows the crafting table's sides and adds its own top, so the two can be told apart.
-model(os.path.join(A, "models/block/workbench.json"), {
-    "parent": "minecraft:block/cube",
-    "textures": {"particle": "minecraft:block/crafting_table_front", "north": "minecraft:block/crafting_table_front",
-                 "south": "minecraft:block/crafting_table_side", "east": "minecraft:block/crafting_table_side",
-                 "west": "minecraft:block/crafting_table_front", "up": f"{NS}:block/workbench_top",
-                 "down": "minecraft:block/oak_planks"},
-})
-write(os.path.join(A, "blockstates/workbench.json"), {"variants": {"": {"model": f"{NS}:block/workbench"}}})
+# Workbench: a table top on four legs around a recessed cabinet with drawers in front and tools hung at the sides.
+# The rails between the legs reach the edge of the block. It counts as a full block, so the game does not draw the
+# ground under it, and any gap down there would show the sky.
+KNOB = faces("#knob", ALL, LATCH)
+block_model("workbench", {
+    "particle": tex("workbench_side"), "top": tex("workbench_top"), "front": tex("workbench_front"), "side": tex("workbench_side"),
+    "knob": tex("gold_trim")}, [
+    box([0, 12, 0], [16, 16, 16], faces("#side", SIDES + " down", cull=True), faces("#top", "up", cull=True), faces("#side", "down")),
+    *[box([x, 0, z], [x + 3, 12, z + 3], faces("#side", SIDES + " down")) for x in (0, 13) for z in (0, 13)],
+    box([1, 1, 1], [15, 12, 15], faces("#front", "north south"), faces("#side", "east west")),
+    box([3, 0, 0], [13, 2, 16], faces("#side", "north south up down")),
+    box([0, 0, 3], [16, 2, 13], faces("#side", "east west up down")),
+    *[box([7.4, y, z], [8.6, y + 1, z + 0.8], KNOB) for y in (3.5, 8.5) for z in (0.2, 15)],
+])
+write(os.path.join(A, "blockstates/workbench.json"), {"variants": {"": {"model": tex("workbench")}}})
 block_item("workbench")
 
 # Connected glass. These models are what the item shows; in the world ConnectedGlassModel replaces them.
@@ -585,10 +379,9 @@ for glass, shape in GLASS.items():
     write(os.path.join(A, f"blockstates/{glass}.json"), {"variants": {"": {"model": f"{NS}:block/{shape}"}}})
     block_item(glass, f"{NS}:block/{shape}")
 
-ITEMS = ["relief_map", "waystone", "warp_stone"] + [f"{t}_backpack" for t in TIERS] + [f"{u}_upgrade" for u in UPGRADES]
-for item in ITEMS:
-    model(os.path.join(A, f"models/item/{item}.json"),
-          {"parent": "minecraft:item/generated", "textures": {"layer0": f"{NS}:item/{item}"}})
+FLAT_ITEMS = ["relief_map", "warp_stone"] + [f"{u}_upgrade" for u in art.UPGRADES]
+for item in FLAT_ITEMS:
+    item_model(item, {"parent": "minecraft:item/generated", "textures": {"layer0": f"{NS}:item/{item}"}})
 
 # --- Loot, tags, recipes -------------------------------------------------------------------------
 write(os.path.join(D, "loot_table/blocks/waystone.json"), {
@@ -721,7 +514,8 @@ shaped("netherite_backpack", [" I ", " B ", " I "],
        {"I": "minecraft:netherite_ingot", "B": f"{NS}:diamond_backpack"}, f"{NS}:netherite_backpack", UPGRADE)
 
 for upgrade, top in (("pickup", "minecraft:hopper"), ("magnet", "minecraft:ender_pearl"), ("feeding", "minecraft:golden_carrot"),
-                     ("refill", "minecraft:chest"), ("everlasting", "minecraft:crying_obsidian")):
+                     ("refill", "minecraft:chest"), ("everlasting", "minecraft:crying_obsidian"),
+                     ("compacting", "minecraft:piston")):
     shaped(f"{upgrade}_upgrade", [" T ", "ILI", " R "],
            {"T": top, "I": "minecraft:iron_ingot", "L": "minecraft:leather", "R": "minecraft:redstone"}, f"{NS}:{upgrade}_upgrade",
            unlocked_by=f"{NS}:leather_backpack")
@@ -855,6 +649,9 @@ LANG = {
     "tooltip.ltwessentials.relief_map_hint": "Right-click to zoom. Place more beside it to extend the map.",
     "message.ltwessentials.relief_scale": "Each board now shows %s x %s blocks",
     "gui.ltwessentials.center": "Center on me",
+    "gui.ltwessentials.places": "Places",
+    "gui.ltwessentials.search": "Search places",
+    "gui.ltwessentials.no_places": "No places found",
     "gui.ltwessentials.grid_on": "Grid: On",
     "gui.ltwessentials.grid_off": "Grid: Off",
     "gui.ltwessentials.teleport": "Teleport",
@@ -880,6 +677,10 @@ LANG = {
     "tooltip.ltwessentials.feeding_upgrade": "Feeds you from the backpack when you are hungry.",
     "tooltip.ltwessentials.refill_upgrade": "Refills your hand from the backpack when a stack or tool runs out.",
     "tooltip.ltwessentials.everlasting_upgrade": "The dropped backpack never despawns and cannot be destroyed.",
+    "item.ltwessentials.compacting_upgrade": "Compacting Upgrade",
+    "tooltip.ltwessentials.compacting_upgrade": "Packs nine of an item into its block, such as ingots, if it can be unpacked again.",
+    "tooltip.ltwessentials.upgrade_on": "On. Right-click to switch off.",
+    "tooltip.ltwessentials.upgrade_off": "Off. Right-click to switch on.",
     "tooltip.ltwessentials.upgrade_hint": "Goes in a backpack's upgrade slot",
     "message.ltwessentials.backpack_in_use": "Someone else has this backpack open.",
     "gui.ltwessentials.wear": "Wear",

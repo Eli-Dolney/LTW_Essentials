@@ -1,0 +1,9 @@
+{
+  "parent": "ltwessentials:block/metal_chest_lid",
+  "textures": {
+    "side": "ltwessentials:block/netherite_chest_side",
+    "front": "ltwessentials:block/netherite_chest_front",
+    "top": "ltwessentials:block/netherite_chest_top",
+    "trim": "ltwessentials:block/netherite_trim"
+  }
+}

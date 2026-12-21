@@ -6,10 +6,14 @@ import com.ltw.essentials.waystone.client.WaystoneClient;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import javax.annotation.Nullable;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -24,6 +28,11 @@ public class WorldMapScreen extends Screen {
     private static final float MAX_SCALE = 16.0f;
     private static final int PICK_RADIUS = 5;
     private static final int GRID_COLOR = 0x38FFFFFF;
+    private static final int LIST_LEFT = 6;
+    private static final int LIST_TOP = 32;
+    private static final int LIST_WIDTH = 150;
+    private static final int LIST_ROWS_TOP = LIST_TOP + 22;
+    private static final int LIST_ROW = 12;
 
     /** Something on the map that can be clicked: a waystone, or one of the player's own waypoints. */
     private record Marker(String name, int x, int y, int z, int color, @Nullable Waypoint waypoint) {}
@@ -36,6 +45,10 @@ public class WorldMapScreen extends Screen {
     private int layer;
     private boolean grid;
     @Nullable private Marker selected;
+    /** The list of places down the left side: open or not, how far it is scrolled, and its search box. */
+    private boolean listOpen;
+    private int listScroll;
+    private EditBox search;
     private Button layerButton;
     private Button gridButton;
     private Button teleportButton;
@@ -57,14 +70,26 @@ public class WorldMapScreen extends Screen {
             layer = MapData.currentLayer();
             centered = true;
         }
-        int left = (width - 308) / 2;
+        int left = (width - 314) / 2;
         addRenderableWidget(Button.builder(Component.translatable("gui.ltwessentials.center"), b -> centerOnPlayer())
-            .bounds(left, 6, 90, 20).build());
-        layerButton = addRenderableWidget(Button.builder(layerLabel(), b -> nextLayer()).bounds(left + 94, 6, 140, 20).build());
+            .bounds(left + 48, 6, 76, 20).build());
+        layerButton = addRenderableWidget(Button.builder(layerLabel(), b -> nextLayer()).bounds(left + 128, 6, 124, 20).build());
         gridButton = addRenderableWidget(Button.builder(gridLabel(), b -> {
             grid = !grid;
             gridButton.setMessage(gridLabel());
-        }).bounds(left + 238, 6, 70, 20).build());
+        }).bounds(left + 256, 6, 58, 20).build());
+        addRenderableWidget(Button.builder(Component.translatable("gui.ltwessentials.places"), b -> {
+            listOpen = !listOpen;
+            search.setVisible(listOpen);
+        }).bounds(left, 6, 44, 20).build());
+        String typed = search == null ? "" : search.getValue();
+        search = new EditBox(font, LIST_LEFT + 3, LIST_TOP + 3, LIST_WIDTH - 6, 16, Component.translatable("gui.ltwessentials.search"));
+        search.setHint(Component.translatable("gui.ltwessentials.search").withStyle(ChatFormatting.DARK_GRAY));
+        search.setMaxLength(32);
+        search.setValue(typed);
+        search.setResponder(text -> listScroll = 0);
+        search.setVisible(listOpen);
+        addRenderableWidget(search);
         teleportButton = addRenderableWidget(Button.builder(Component.translatable("gui.ltwessentials.teleport"), b -> teleport())
             .bounds(width / 2 - 82, height - 30, 80, 20).build());
         deleteButton = addRenderableWidget(Button.builder(Component.translatable("gui.ltwessentials.delete"), b -> deleteSelected())
@@ -108,6 +133,75 @@ public class WorldMapScreen extends Screen {
             list.add(new Marker(waypoint.name, waypoint.x, waypoint.y, waypoint.z, waypoint.color, waypoint));
         }
         return list;
+    }
+
+    // --- List of places -------------------------------------------------------------------------
+    /** Places whose name contains what was typed, nearest first. */
+    private List<Marker> listed() {
+        String wanted = search.getValue().strip().toLowerCase(Locale.ROOT);
+        List<Marker> list = markers();
+        list.removeIf(marker -> !marker.name.toLowerCase(Locale.ROOT).contains(wanted));
+        list.sort(Comparator.comparingInt(this::distance).thenComparing(Marker::name));
+        return list;
+    }
+
+    private int distance(Marker marker) {
+        return minecraft.player == null ? 0 : (int) Math.sqrt(minecraft.player.distanceToSqr(marker.x + 0.5, marker.y, marker.z + 0.5));
+    }
+
+    private int listRows() {
+        return Math.max(1, (height - 50 - LIST_ROWS_TOP) / LIST_ROW);
+    }
+
+    private boolean overList(double mouseX, double mouseY) {
+        return listOpen && mouseX >= LIST_LEFT && mouseX < LIST_LEFT + LIST_WIDTH
+            && mouseY >= LIST_TOP && mouseY < LIST_ROWS_TOP + listRows() * LIST_ROW + 3;
+    }
+
+    @Nullable
+    private Marker listedAt(List<Marker> list, double mouseX, double mouseY) {
+        if (!overList(mouseX, mouseY) || mouseY < LIST_ROWS_TOP) return null;
+        int row = (int) (mouseY - LIST_ROWS_TOP) / LIST_ROW;
+        int index = row + listScroll;
+        return row < listRows() && index < list.size() ? list.get(index) : null;
+    }
+
+    /** Moves the map to a place and selects it, which shows its details and buttons. */
+    private void goTo(Marker marker) {
+        centerX = marker.x + 0.5;
+        centerZ = marker.z + 0.5;
+        select(marker);
+    }
+
+    private void drawList(GuiGraphics g, int mouseX, int mouseY) {
+        List<Marker> list = listed();
+        int rows = listRows();
+        listScroll = Mth.clamp(listScroll, 0, Math.max(0, list.size() - rows));
+        int right = LIST_LEFT + LIST_WIDTH;
+        int bottom = LIST_ROWS_TOP + rows * LIST_ROW + 3;
+        g.fill(LIST_LEFT, LIST_TOP, right, bottom, 0xE0101418);
+        g.renderOutline(LIST_LEFT, LIST_TOP, LIST_WIDTH, bottom - LIST_TOP, 0xFF4A515D);
+        if (list.isEmpty()) {
+            g.drawCenteredString(font, Component.translatable("gui.ltwessentials.no_places"), LIST_LEFT + LIST_WIDTH / 2, LIST_ROWS_TOP + 4, 0xA0A0A0);
+        }
+        Marker hovered = listedAt(list, mouseX, mouseY);
+        for (int row = 0; row < rows && row + listScroll < list.size(); row++) {
+            Marker marker = list.get(row + listScroll);
+            int y = LIST_ROWS_TOP + row * LIST_ROW;
+            boolean chosen = selected != null && sameMarker(marker, selected);
+            if (chosen || marker == hovered) g.fill(LIST_LEFT + 1, y, right - 1, y + LIST_ROW, chosen ? 0x60FFFFFF : 0x30FFFFFF);
+            MinimapHud.drawMarker(g, LIST_LEFT + 8, y + 6, marker.color);
+            String far = distance(marker) + " m";
+            int farX = right - 6 - font.width(far);
+            g.drawString(font, font.plainSubstrByWidth(marker.name, farX - LIST_LEFT - 20), LIST_LEFT + 16, y + 2, 0xFFFFFF);
+            g.drawString(font, far, farX, y + 2, 0xA0A0A0);
+        }
+        if (list.size() > rows) {
+            int track = rows * LIST_ROW;
+            int thumb = Math.max(8, track * rows / list.size());
+            int y = LIST_ROWS_TOP + (track - thumb) * listScroll / (list.size() - rows);
+            g.fill(right - 3, y, right - 1, y + thumb, 0xFF808890);
+        }
     }
 
     @Nullable
@@ -216,9 +310,13 @@ public class WorldMapScreen extends Screen {
             pose.popPose();
         }
 
+        // Text sits a hair in front of flat fills, so the list and buttons are lifted clear of the names on the map.
+        pose.pushPose();
+        pose.translate(0.0f, 0.0f, 10.0f);
+        if (listOpen) drawList(g, mouseX, mouseY);
         // Widgets go on last so the map never covers them.
         for (var widget : renderables) widget.render(g, mouseX, mouseY, partialTick);
-        g.drawString(font, Mth.floor(worldX(mouseX)) + ", " + Mth.floor(worldZ(mouseY)), 6, 32, 0xFFFFFF);
+        g.drawString(font, Mth.floor(worldX(mouseX)) + ", " + Mth.floor(worldZ(mouseY)), listOpen ? LIST_LEFT + LIST_WIDTH + 6 : 6, 32, 0xFFFFFF);
         if (selected != null) {
             int distance = player == null ? 0 : (int) Math.sqrt(player.distanceToSqr(selected.x + 0.5, selected.y, selected.z + 0.5));
             Component info = Component.translatable("gui.ltwessentials.marker_info", selected.name, selected.x, selected.y, selected.z, distance);
@@ -228,6 +326,7 @@ public class WorldMapScreen extends Screen {
         } else {
             g.drawCenteredString(font, Component.translatable("gui.ltwessentials.world_map_hint"), width / 2, height - 14, 0xA0A0A0);
         }
+        pose.popPose();
     }
 
     private static boolean sameMarker(Marker a, Marker b) {
@@ -250,7 +349,18 @@ public class WorldMapScreen extends Screen {
     // --- Input ----------------------------------------------------------------------------------
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (super.mouseClicked(mouseX, mouseY, button)) return true;
+        boolean wasOpen = listOpen;
+        if (super.mouseClicked(mouseX, mouseY, button)) {
+            // The click leaves the button focused, so hand the keyboard to the search box once it is done.
+            if (listOpen && !wasOpen) setFocused(search);
+            return true;
+        }
+        if (overList(mouseX, mouseY)) {
+            Marker listed = listedAt(listed(), mouseX, mouseY);
+            if (button == 0 && listed != null) goTo(listed);
+            return true;
+        }
+        setFocused(null);
         if (button == 0) {
             pressX = mouseX;
             pressY = mouseY;
@@ -293,6 +403,10 @@ public class WorldMapScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         if (scrollY == 0) return false;
+        if (overList(mouseX, mouseY)) {
+            listScroll -= (int) Math.signum(scrollY) * 3;
+            return true;
+        }
         // Keep the block under the cursor where it is while the scale changes.
         double anchorX = worldX(mouseX);
         double anchorZ = worldZ(mouseY);
@@ -304,6 +418,14 @@ public class WorldMapScreen extends Screen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        // While typing a name, letters belong to the search box, including the ones that are shortcuts here.
+        if (listOpen && search.isFocused() && keyCode != GLFW.GLFW_KEY_ESCAPE) {
+            boolean enter = keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER;
+            List<Marker> found = enter ? listed() : List.of();
+            if (!found.isEmpty()) goTo(found.get(0));
+            else super.keyPressed(keyCode, scanCode, modifiers);
+            return true;
+        }
         if (MapClient.WORLD_MAP_KEY.matches(keyCode, scanCode)) {
             onClose();
             return true;

@@ -8,6 +8,7 @@ import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.util.Unit;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -82,6 +83,13 @@ public class BackpackMenu extends AbstractContainerMenu {
                 public int getMaxStackSize() {
                     return 1;
                 }
+
+                /** The switch belongs to the slot: a module taken out is an ordinary one again and stacks with others. */
+                @Override
+                public void onTake(Player player, ItemStack stack) {
+                    stack.remove(Backpacks.UPGRADE_OFF.get());
+                    super.onTake(player, stack);
+                }
             });
         }
         int left = inventoryLeft(tier);
@@ -144,6 +152,17 @@ public class BackpackMenu extends AbstractContainerMenu {
         container.setChanged();
     }
 
+    public boolean isUpgradeSlot(int slotId) {
+        return slotId >= tier.slots() && slotId < tier.slots() + tier.upgradeSlots();
+    }
+
+    private static void toggleUpgrade(Slot slot) {
+        ItemStack module = slot.getItem().copy();
+        if (Backpacks.switchedOff(module)) module.remove(Backpacks.UPGRADE_OFF.get());
+        else module.set(Backpacks.UPGRADE_OFF.get(), Unit.INSTANCE);
+        slot.set(module);
+    }
+
     private boolean hasUpgrade(UpgradeType type) {
         for (ItemStack stack : upgrades.getItems()) {
             if (stack.getItem() instanceof UpgradeItem upgrade && upgrade.type() == type) return true;
@@ -186,6 +205,11 @@ public class BackpackMenu extends AbstractContainerMenu {
     public void clicked(int slotId, int button, ClickType clickType, Player player) {
         // A number-key or offhand swap names its inventory slot in `button`, bypassing the lock.
         if (clickType == ClickType.SWAP && button == lockedSlot) return;
+        // Right-clicking an installed upgrade with nothing on the cursor switches it off or on.
+        if (clickType == ClickType.PICKUP && button == 1 && isUpgradeSlot(slotId) && getCarried().isEmpty() && slots.get(slotId).hasItem()) {
+            toggleUpgrade(slots.get(slotId));
+            return;
+        }
         super.clicked(slotId, button, clickType, player);
     }
 
@@ -198,7 +222,11 @@ public class BackpackMenu extends AbstractContainerMenu {
         int storageEnd = tier.slots();
         int upgradeEnd = storageEnd + tier.upgradeSlots();
         if (index < upgradeEnd) {
-            if (!moveItemStackTo(stack, upgradeEnd, slots.size(), true)) return ItemStack.EMPTY;
+            boolean off = isUpgradeSlot(index) && stack.remove(Backpacks.UPGRADE_OFF.get()) != null;
+            if (!moveItemStackTo(stack, upgradeEnd, slots.size(), true)) {
+                if (off) stack.set(Backpacks.UPGRADE_OFF.get(), Unit.INSTANCE);
+                return ItemStack.EMPTY;
+            }
         } else {
             // Upgrades go to their own column first; anything else, or a duplicate upgrade, goes to storage.
             boolean moved = stack.getItem() instanceof UpgradeItem && moveItemStackTo(stack, storageEnd, upgradeEnd, false);

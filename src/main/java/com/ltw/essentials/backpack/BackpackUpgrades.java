@@ -85,16 +85,26 @@ public final class BackpackUpgrades {
         return changed;
     }
 
-    // --- Magnet and feeding ---------------------------------------------------------------------
+    // --- Magnet, feeding and compacting ---------------------------------------------------------------------
     @SubscribeEvent
     static void tick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || !player.isAlive() || player.isSpectator()) return;
         boolean magnetTick = player.tickCount % 2 == 0 && !player.isShiftKeyDown();
         boolean feedTick = player.tickCount % 20 == 0 && player.getFoodData().needsFood();
-        if (!magnetTick && !feedTick) return;
+        boolean packTick = player.tickCount % 20 == 10;
+        if (!magnetTick && !feedTick && !packTick) return;
         List<ItemStack> packs = Backpacks.carried(player);
         if (packs.isEmpty()) return;
         if (magnetTick && anyHas(packs, UpgradeType.MAGNET)) pull(player);
+        if (packTick) {
+            for (ItemStack pack : packs) {
+                // Not while its window is open, where items changing under the cursor would be a nuisance.
+                boolean open = player.containerMenu instanceof BackpackMenu menu && menu.isEditing(pack);
+                if (!open && Backpacks.hasUpgrade(pack, UpgradeType.COMPACTING)) {
+                    Backpacks.edit(player, pack, items -> Compacting.compact(items, player.serverLevel()));
+                }
+            }
+        }
         if (feedTick) {
             for (ItemStack pack : packs) {
                 if (Backpacks.hasUpgrade(pack, UpgradeType.FEEDING) && feed(player, pack)) break;

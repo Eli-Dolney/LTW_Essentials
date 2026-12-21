@@ -32,8 +32,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 /** A two-block-tall pillar. The lower half holds the block entity; the upper half is decoration. */
 public class WaystoneBlock extends Block implements EntityBlock {
     public static final EnumProperty<DoubleBlockHalf> HALF = BlockStateProperties.DOUBLE_BLOCK_HALF;
-    private static final VoxelShape LOWER = Shapes.or(box(0, 0, 0, 16, 4, 16), box(3, 4, 3, 13, 16, 13));
-    private static final VoxelShape UPPER = Shapes.or(box(3, 0, 3, 13, 9, 13), box(2, 9, 2, 14, 13, 14), box(5, 13, 5, 11, 16, 11));
+    private static final VoxelShape LOWER = Shapes.or(box(0, 0, 0, 16, 3, 16), box(2, 3, 2, 14, 5, 14), box(3, 5, 3, 13, 16, 13));
+    private static final VoxelShape UPPER = Shapes.or(box(3, 0, 3, 13, 6, 13), box(2, 6, 2, 14, 8, 14), box(4, 8, 4, 12, 16, 12));
 
     public WaystoneBlock(Properties properties) {
         super(properties);

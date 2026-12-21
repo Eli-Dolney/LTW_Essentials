@@ -10,6 +10,7 @@ import com.ltw.essentials.backpack.BackpackSource;
 import com.ltw.essentials.backpack.BackpackTier;
 import com.ltw.essentials.backpack.BackpackUpgrades;
 import com.ltw.essentials.backpack.Backpacks;
+import com.ltw.essentials.backpack.Compacting;
 import com.ltw.essentials.backpack.UpgradeType;
 import com.ltw.essentials.chest.ChestTier;
 import com.ltw.essentials.chest.Chests;
@@ -49,6 +50,8 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.core.NonNullList;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -239,6 +242,71 @@ public final class EssentialsGameTests {
             .orElseThrow().value().assemble(input, h.getLevel().registryAccess());
         h.assertTrue(upgraded.is(Backpacks.BACKPACKS.get(BackpackTier.DIAMOND).get()) && Backpacks.hasUpgrade(upgraded, UpgradeType.PICKUP),
             "a tier upgrade keeps the installed upgrades");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty9")
+    public static void backpackUpgradesSwitchOff(GameTestHelper h) {
+        Player player = h.makeMockPlayer(GameType.SURVIVAL);
+        ItemStack pack = new ItemStack(Backpacks.BACKPACKS.get(BackpackTier.IRON).get());
+        player.getInventory().setItem(0, pack);
+        BackpackMenu menu = new BackpackMenu(1, player.getInventory(), BackpackTier.IRON, BackpackSource.inventory(0, pack));
+        int slot = BackpackTier.IRON.slots();
+        Item magnet = Backpacks.UPGRADE_ITEMS.get(UpgradeType.MAGNET).get();
+        menu.getSlot(slot).set(new ItemStack(magnet));
+
+        menu.clicked(slot, 1, ClickType.PICKUP, player);
+        h.assertTrue(menu.getCarried().isEmpty() && menu.getSlot(slot).getItem().is(magnet), "a right-click leaves the upgrade where it is");
+        h.assertTrue(!Backpacks.hasUpgrade(pack, UpgradeType.MAGNET), "and switches it off");
+        h.assertTrue(!menu.getSlot(slot + 1).mayPlace(new ItemStack(magnet)), "a second one still does not fit beside it");
+        menu.clicked(slot, 1, ClickType.PICKUP, player);
+        h.assertTrue(Backpacks.hasUpgrade(pack, UpgradeType.MAGNET), "a second right-click switches it on again");
+
+        // However it leaves its slot, a switched-off upgrade comes out as an ordinary one.
+        menu.clicked(slot, 1, ClickType.PICKUP, player);
+        menu.clicked(slot, 0, ClickType.PICKUP, player);
+        h.assertTrue(menu.getCarried().is(magnet) && menu.getCarried().isComponentsPatchEmpty(), "picked up, it is ordinary");
+        menu.setCarried(ItemStack.EMPTY);
+        menu.getSlot(slot).set(new ItemStack(magnet));
+        menu.clicked(slot, 1, ClickType.PICKUP, player);
+        menu.clicked(slot, 5, ClickType.SWAP, player);
+        ItemStack swapped = player.getInventory().getItem(5);
+        h.assertTrue(swapped.is(magnet) && swapped.isComponentsPatchEmpty(), "swapped to the hotbar, it is ordinary");
+        player.getInventory().setItem(5, ItemStack.EMPTY);
+        menu.getSlot(slot).set(new ItemStack(magnet));
+        menu.clicked(slot, 1, ClickType.PICKUP, player);
+        for (int i = 1; i < 36; i++) player.getInventory().setItem(i, new ItemStack(Items.STICK, 64));
+        menu.clicked(slot, 0, ClickType.QUICK_MOVE, player);
+        h.assertTrue(Backpacks.switchedOff(menu.getSlot(slot).getItem()), "with no room to move it, it stays and stays off");
+        player.getInventory().setItem(5, ItemStack.EMPTY);
+        menu.clicked(slot, 0, ClickType.QUICK_MOVE, player);
+        ItemStack moved = player.getInventory().getItem(5);
+        h.assertTrue(moved.is(magnet) && moved.isComponentsPatchEmpty(), "shift-clicked out, it is ordinary");
+        h.assertTrue(menu.getSlot(slot).getItem().isEmpty(), "and leaves nothing behind");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty9")
+    public static void compactingPacksOnlyWhatUnpacks(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        NonNullList<ItemStack> items = NonNullList.withSize(6, ItemStack.EMPTY);
+        items.set(0, new ItemStack(Items.IRON_INGOT, 64));
+        items.set(1, new ItemStack(Items.IRON_INGOT, 10));
+        items.set(2, new ItemStack(Items.QUARTZ, 64));
+        items.set(3, new ItemStack(Items.IRON_BLOCK, 1));
+        ItemStack named = new ItemStack(Items.IRON_INGOT, 30);
+        named.set(DataComponents.CUSTOM_NAME, Component.literal("Keepsake"));
+        items.set(4, named);
+        h.assertTrue(Compacting.compact(items, level), "there is something to pack");
+        h.assertTrue(items.get(0).is(Items.IRON_INGOT) && items.get(0).getCount() == 2, "74 ingots leave 2 over");
+        h.assertTrue(items.get(3).is(Items.IRON_BLOCK) && items.get(3).getCount() == 9, "and make 8 blocks, added to the one there");
+        h.assertTrue(items.get(2).is(Items.QUARTZ) && items.get(2).getCount() == 64, "quartz cannot be unpacked, so it is left alone");
+        h.assertTrue(items.get(4).getCount() == 30, "renamed ingots are left alone");
+        h.assertTrue(!Compacting.compact(items, level), "a second pass finds nothing to do");
+
+        NonNullList<ItemStack> full = NonNullList.withSize(1, ItemStack.EMPTY);
+        full.set(0, new ItemStack(Items.GOLD_INGOT, 64));
+        h.assertTrue(!Compacting.compact(full, level) && full.get(0).getCount() == 64, "with no room for the blocks nothing is lost");
         h.succeed();
     }
 

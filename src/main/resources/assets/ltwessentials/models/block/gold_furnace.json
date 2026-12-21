@@ -1,8 +1,9 @@
 {
-  "parent": "minecraft:block/orientable",
+  "parent": "ltwessentials:block/metal_furnace",
   "textures": {
     "top": "ltwessentials:block/gold_furnace_top",
     "front": "ltwessentials:block/gold_furnace_front",
-    "side": "ltwessentials:block/gold_furnace_side"
+    "side": "ltwessentials:block/gold_furnace_side",
+    "trim": "ltwessentials:block/gold_trim"
   }
 }

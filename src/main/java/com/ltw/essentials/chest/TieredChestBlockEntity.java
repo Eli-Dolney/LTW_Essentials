@@ -14,6 +14,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
+import net.minecraft.world.level.block.entity.ChestLidController;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** A metal chest's storage. Its size comes from the block's grade. */
@@ -22,6 +23,9 @@ public class TieredChestBlockEntity extends BaseContainerBlockEntity {
     private NonNullList<ItemStack> items;
     /** How many players have the chest open, for the open and close sounds. Not saved. */
     private int viewers;
+    /** Client side: how far the lid is open. */
+    private final ChestLidController lid = new ChestLidController();
+    private static final int EVENT_VIEWERS = 1;
 
     public TieredChestBlockEntity(BlockPos pos, BlockState state) {
         super(Chests.BLOCK_ENTITY.get(), pos, state);
@@ -62,6 +66,7 @@ public class TieredChestBlockEntity extends BaseContainerBlockEntity {
     public void startOpen(Player player) {
         if (player.isSpectator()) return;
         if (viewers++ == 0) sound(SoundEvents.CHEST_OPEN);
+        tellViewers();
     }
 
     @Override
@@ -69,6 +74,28 @@ public class TieredChestBlockEntity extends BaseContainerBlockEntity {
         if (player.isSpectator()) return;
         viewers = Math.max(0, viewers - 1);
         if (viewers == 0) sound(SoundEvents.CHEST_CLOSE);
+        tellViewers();
+    }
+
+    /** Tells nearby clients whether the lid should be up. */
+    private void tellViewers() {
+        if (level != null && !level.isClientSide) level.blockEvent(worldPosition, getBlockState().getBlock(), EVENT_VIEWERS, viewers);
+    }
+
+    @Override
+    public boolean triggerEvent(int id, int param) {
+        if (id != EVENT_VIEWERS) return super.triggerEvent(id, param);
+        lid.shouldBeOpen(param > 0);
+        return true;
+    }
+
+    void tickLid() {
+        lid.tickLid();
+    }
+
+    /** 0 for shut, 1 for wide open. */
+    public float openness(float partialTick) {
+        return lid.getOpenness(partialTick);
     }
 
     private void sound(SoundEvent event) {

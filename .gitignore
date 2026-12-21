@@ -8,3 +8,4 @@ out/
 *.iml
 shaderpacks/
 .gradle-user-home/
+__pycache__/

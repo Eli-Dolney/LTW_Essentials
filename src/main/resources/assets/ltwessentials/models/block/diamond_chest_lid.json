@@ -1,0 +1,9 @@
+{
+  "parent": "ltwessentials:block/metal_chest_lid",
+  "textures": {
+    "side": "ltwessentials:block/diamond_chest_side",
+    "front": "ltwessentials:block/diamond_chest_front",
+    "top": "ltwessentials:block/diamond_chest_top",
+    "trim": "ltwessentials:block/diamond_trim"
+  }
+}

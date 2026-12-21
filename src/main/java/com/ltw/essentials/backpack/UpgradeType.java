@@ -11,7 +11,9 @@ public enum UpgradeType {
     /** Refills the hand from the backpack when a stack or tool is used up. */
     REFILL("refill"),
     /** A dropped backpack never despawns and cannot be destroyed. */
-    EVERLASTING("everlasting");
+    EVERLASTING("everlasting"),
+    /** Packs nine of an item into its storage block, where that can be undone. */
+    COMPACTING("compacting");
 
     private final String id;
 

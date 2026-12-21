@@ -26,6 +26,7 @@ Everything here is an original implementation. No code or art is taken from the 
 - Right-click a waystone you have not used before to activate it. Right-click an activated one to open the travel list and pick a destination.
 - The player who placed a waystone (or an operator) can rename it from that screen, while standing at it.
 - A **Warp Stone** opens the same list from anywhere, with a cooldown after each trip. The cooldown is saved with you, so logging out or dying does not reset it.
+- A waystone you have activated has glowing runes and a turning crystal. One you have not yet found is dark and still, so you can tell them apart at a glance. Each player sees their own.
 - Breaking a waystone removes it from everyone's list.
 - Villages (plains, desert, savanna, snowy, taiga) can generate with a waystone on a small stone plinth. It belongs to nobody, so anyone can activate it and rename it. A village gets at most one, and not every village gets one.
 
@@ -50,6 +51,9 @@ Each backpack has upgrade slots in a tab on the left of its window: leather 1, i
 | Feeding | Eats from the backpack when you are hungry. Skips food with bad effects, chorus fruit and golden apples. |
 | Refill | When a stack or tool in your hand runs out, the same item is pulled from the backpack. |
 | Everlasting | The backpack never despawns as a dropped item and cannot be burnt or blown up. |
+| Compacting | Packs nine of an item into its storage block, such as ingots into iron blocks. Only things that can be unpacked again, and never renamed items. Waits while the backpack is open. |
+
+**Switch an upgrade off** by right-clicking it in its slot with nothing on the cursor, and on again the same way. It stays installed and shows a red mark while it is off.
 
 ### Minimap, world map and waypoints
 
@@ -58,6 +62,7 @@ Each backpack has upgrade slots in a tab on the left of its window: leather 1, i
 - Under the minimap: your coordinates, the biome you are in, and the day and time. Each line can be turned off.
 - **M** opens the world map of everything you have explored. Drag to pan, scroll to zoom from 1/8x to 16x. The buttons at the top recentre on you (also **Space**), step through the layers, and turn a chunk grid on and off.
 - Click a waypoint or waystone on the world map to select it. Its name, position and distance appear at the bottom with a **Delete** button (waypoints only) and, if you are allowed to use commands, a **Teleport** button.
+- **Places** opens a list of every waypoint and waystone in this dimension, nearest first, with a search box. Click one to go to it on the map, or press **Enter** for the first match.
 - **N** adds a waypoint where you stand. On the world map, right-click empty ground to add one or right-click a waypoint to remove it.
 - A waypoint is dropped where you die.
 - Activated waystones show on the minimap and world map automatically.
@@ -123,6 +128,7 @@ Each backpack has upgrade slots in a tab on the left of its window: leather 1, i
 
 - Iron, gold, diamond and netherite chests hold 54, 72, 105 and 126 stacks in a single block. A vanilla double chest holds 54.
 - Each has a **Sort** button, works with hoppers and comparators, and keeps a name given on an anvil.
+- The lid swings open while someone is looking inside.
 - They do not join into double chests, so they can stand side by side.
 - **Upgrade in place:** sneak and right-click a placed chest with a bigger metal chest. It is swapped where it stands with everything still inside, and the old chest goes to your inventory. This works on a single wooden chest too, but not on half of a double chest.
 
@@ -215,7 +221,7 @@ A chest or furnace that is already placed does not have to be broken to be impro
 
 Every recipe appears in the recipe book once you pick up its main ingredient, the way vanilla recipes do.
 
-Key items: hopper (Pickup), ender pearl (Magnet), golden carrot (Feeding), chest (Refill), crying obsidian (Everlasting).
+Key items: hopper (Pickup), ender pearl (Magnet), golden carrot (Feeding), chest (Refill), crying obsidian (Everlasting), piston (Compacting).
 
 ## Configuration
 
@@ -247,10 +253,9 @@ Check each mod's page for a file that matches Minecraft 1.21.1 and NeoForge befo
 - Metal furnaces come in the ordinary kind only. There are no metal blast furnaces or smokers.
 - Vein mining has no block list. It takes whatever block you break, as long as you hold the right tool.
 
-- Backpack upgrades have no settings of their own (no filters, no on/off switch besides sneaking for the magnet).
+- Backpack upgrades can be switched on and off but have no filters.
 - Village waystones and treehouses only appear in chunks generated after the mod is installed.
 - Treehouses are built by code, not from structure files, so they cannot be edited in a structure block. Their sizes are the numbers in `TreehouseTier` and their blocks are in `TreehouseStyle`.
-- The world map has no search or waypoint list.
 - A relief map shows the surface only, so it is of little use in the Nether, and it is drawn from flat colours rather than block textures.
 
 ## Editing the models and textures
@@ -259,13 +264,14 @@ Everything visual is a normal resource-pack file under `src/main/resources/asset
 
 | What | Model | Textures |
 | --- | --- | --- |
-| Waystone | `models/block/waystone_lower.json` holds the whole two-block pillar | `textures/block/waystone_stone.png`, `_rune`, `_cap`, `_gem` |
-| Backpack, placed and worn | `models/block/backpack.json`, shared by all five tiers | `textures/block/<tier>_backpack.png` (32x32) |
+| Waystone | `models/block/waystone_lower.json` holds the whole two-block pillar | `textures/block/waystone.png` (32x32), `waystone_stone`, `waystone_gem` |
+| Waystone crystal and glowing runes | `models/block/waystone_crystal.json`, `waystone_runes.json`, white and coloured by `WaystoneRenderer`; `models/item/waystone.json` has its own copy for the hand | the same |
+| Backpack, placed, worn and as an item | `models/block/backpack.json`, shared by all five tiers | `textures/block/<tier>_backpack.png` (32x32) |
 | Relief map board | `models/block/relief_map.json` (only the board; the terrain on it is drawn by code) | `textures/block/relief_map.png` |
-| Gravestone | `models/block/gravestone.json` (the name and day are drawn by code on its north face) | `textures/block/gravestone.png` |
-| Metal furnaces | `models/block/<metal>_furnace.json` and `_on.json`, ordinary cube models | `textures/block/<metal>_furnace_side.png`, `_top`, `_front`, `_front_on` |
-| Metal chests | `models/block/<metal>_chest.json`, a 14-pixel box with a latch | `textures/block/<metal>_chest_side.png`, `_front`, `_top` |
-| Workbench | `models/block/workbench.json` (the items on it are drawn by code) | `textures/block/workbench_top.png`; the sides are the vanilla crafting table's |
+| Gravestone | `models/block/gravestone.json` (the name and day are drawn by code on its north face) | `textures/block/gravestone.png`, `gravestone_face` |
+| Metal furnaces | `models/block/metal_furnace.json` and `_on.json`, shared by all four metals | `textures/block/<metal>_furnace_side.png`, `_top`, `_front`, `_front_on`, `<metal>_trim`, `furnace_inside` |
+| Metal chests | `models/block/metal_chest_body.json` and `metal_chest_lid.json`, drawn by `ChestRenderer`; `metal_chest.json` is both at once, for the item | `textures/block/<metal>_chest_side.png`, `_front`, `_top`, `<metal>_trim`, `chest_inside` |
+| Workbench | `models/block/workbench.json` (the items on it are drawn by code) | `textures/block/workbench_top.png`, `_front`, `_side` |
 | Connected glass | none: the faces are assembled by code from five tiles | `textures/block/glass/clear_*.png` and `stained_*.png` (`frame`, `along_u`, `along_v`, `dot`, `none`). The stained set is white and tinted by code. |
 | Items | flat sprites, `models/item/*.json` | `textures/item/*.png` (16x16) |
 
@@ -273,6 +279,7 @@ Everything visual is a normal resource-pack file under `src/main/resources/asset
 - The backpack's buckle side faces north in the model. The same model is drawn on the player's back.
 - Java block models allow boxes from -16 to 32 on each axis, and each box can be rotated around one axis only, in steps of 22.5 degrees. Blockbench warns when a model breaks this.
 - What you can click and collide with is set in code, not by the model: `WaystoneBlock`, `BackpackBlock`, `ReliefMapBlock`, `GraveBlock` and `TieredChestBlock` each define their shape. If a remodel changes the outline a lot, those should be changed to match.
+- The textures are painted by `tools/art.py`, from a palette of six shades per material. The models are written by `tools/gen_assets.py`.
 - `tools/gen_assets.py` never overwrites a texture or model that already exists, so edited art is safe. Delete a file to have its placeholder regenerated, or pass `--force-art` to regenerate all of them.
 
 ## Building

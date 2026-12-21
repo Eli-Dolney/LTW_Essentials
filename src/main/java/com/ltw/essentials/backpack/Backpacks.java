@@ -18,6 +18,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Unit;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
@@ -62,6 +63,10 @@ public final class Backpacks {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<ItemContainerContents>> UPGRADES =
         Essentials.DATA_COMPONENTS.registerComponentType("backpack_upgrades",
             builder -> builder.persistent(ItemContainerContents.CODEC).networkSynchronized(ItemContainerContents.STREAM_CODEC));
+    /** On an installed module that its owner has switched off. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Unit>> UPGRADE_OFF =
+        Essentials.DATA_COMPONENTS.registerComponentType("upgrade_off",
+            builder -> builder.persistent(Unit.CODEC).networkSynchronized(StreamCodec.unit(Unit.INSTANCE)));
     /** The backpack a player wears on their back, outside the normal inventory. */
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<ItemStack>> WORN =
         Essentials.ATTACHMENTS.register("worn_backpack", () -> AttachmentType.builder(() -> ItemStack.EMPTY)
@@ -236,9 +241,14 @@ public final class Backpacks {
         return packs;
     }
 
+    public static boolean switchedOff(ItemStack module) {
+        return module.has(UPGRADE_OFF.get());
+    }
+
+    /** True if the backpack has this upgrade installed and switched on. */
     public static boolean hasUpgrade(ItemStack pack, UpgradeType type) {
         for (ItemStack stack : pack.getOrDefault(UPGRADES.get(), ItemContainerContents.EMPTY).nonEmptyItems()) {
-            if (stack.getItem() instanceof UpgradeItem upgrade && upgrade.type() == type) return true;
+            if (stack.getItem() instanceof UpgradeItem upgrade && upgrade.type() == type) return !switchedOff(stack);
         }
         return false;
     }

@@ -1,7 +1,11 @@
 {
   "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
   "textures": {
     "stone": "ltwessentials:block/gravestone",
+    "face": "ltwessentials:block/gravestone_face",
+    "earth": "minecraft:block/coarse_dirt",
+    "flower": "minecraft:block/poppy",
     "particle": "ltwessentials:block/gravestone"
   },
   "elements": [
@@ -39,14 +43,14 @@
     },
     {
       "from": [
-        3,
         2,
-        6
+        2,
+        5
       ],
       "to": [
-        13,
-        13,
-        10
+        14,
+        3,
+        11
       ],
       "faces": {
         "north": {
@@ -68,22 +72,16 @@
     },
     {
       "from": [
-        4,
-        13,
+        3,
+        3,
         6
       ],
       "to": [
+        13,
         12,
-        15,
         10
       ],
       "faces": {
-        "north": {
-          "texture": "#stone"
-        },
-        "south": {
-          "texture": "#stone"
-        },
         "east": {
           "texture": "#stone"
         },
@@ -92,6 +90,180 @@
         },
         "up": {
           "texture": "#stone"
+        },
+        "north": {
+          "texture": "#face"
+        },
+        "south": {
+          "texture": "#face"
+        }
+      }
+    },
+    {
+      "from": [
+        4,
+        12,
+        6
+      ],
+      "to": [
+        12,
+        14,
+        10
+      ],
+      "faces": {
+        "east": {
+          "texture": "#stone"
+        },
+        "west": {
+          "texture": "#stone"
+        },
+        "up": {
+          "texture": "#stone"
+        },
+        "north": {
+          "texture": "#face"
+        },
+        "south": {
+          "texture": "#face"
+        }
+      }
+    },
+    {
+      "from": [
+        5,
+        14,
+        6
+      ],
+      "to": [
+        11,
+        15,
+        10
+      ],
+      "faces": {
+        "east": {
+          "texture": "#stone"
+        },
+        "west": {
+          "texture": "#stone"
+        },
+        "up": {
+          "texture": "#stone"
+        },
+        "north": {
+          "texture": "#face"
+        },
+        "south": {
+          "texture": "#face"
+        }
+      }
+    },
+    {
+      "from": [
+        3,
+        0,
+        0.5
+      ],
+      "to": [
+        13,
+        1,
+        3
+      ],
+      "faces": {
+        "north": {
+          "texture": "#earth"
+        },
+        "east": {
+          "texture": "#earth"
+        },
+        "west": {
+          "texture": "#earth"
+        },
+        "up": {
+          "texture": "#earth"
+        }
+      }
+    },
+    {
+      "from": [
+        0.5,
+        1.5,
+        4
+      ],
+      "to": [
+        6.5,
+        7.5,
+        4
+      ],
+      "shade": false,
+      "rotation": {
+        "origin": [
+          3.5,
+          2,
+          4
+        ],
+        "axis": "y",
+        "angle": 45
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#flower"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#flower"
+        }
+      }
+    },
+    {
+      "from": [
+        0.5,
+        1.5,
+        4
+      ],
+      "to": [
+        6.5,
+        7.5,
+        4
+      ],
+      "shade": false,
+      "rotation": {
+        "origin": [
+          3.5,
+          2,
+          4
+        ],
+        "axis": "y",
+        "angle": -45
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#flower"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#flower"
         }
       }
     }
