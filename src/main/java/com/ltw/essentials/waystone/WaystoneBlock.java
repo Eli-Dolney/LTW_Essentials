@@ -94,7 +94,7 @@ public class WaystoneBlock extends Block implements EntityBlock {
         if (!state.is(newState.getBlock()) && state.getValue(HALF) == DoubleBlockHalf.LOWER
             && level instanceof ServerLevel serverLevel
             && level.getBlockEntity(pos) instanceof WaystoneBlockEntity waystone && waystone.id() != null) {
-            Waystones.onRemoved(serverLevel, waystone.id());
+            Waystones.onRemoved(serverLevel, pos, waystone.id());
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
     }

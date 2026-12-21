@@ -185,8 +185,8 @@ public final class Backpacks {
 
     @SubscribeEvent
     static void startTracking(PlayerEvent.StartTracking event) {
-        if (event.getTarget() instanceof ServerPlayer target && event.getEntity() instanceof ServerPlayer watcher
-            && !target.getData(WORN).isEmpty()) {
+        // Sent even when nothing is worn: the watcher may remember a backpack taken off while out of sight.
+        if (event.getTarget() instanceof ServerPlayer target && event.getEntity() instanceof ServerPlayer watcher) {
             PacketDistributor.sendToPlayer(watcher, wornPayload(target));
         }
     }

@@ -150,7 +150,8 @@ public final class BackpackUpgrades {
     /** Food worth eating automatically: nothing with a bad side effect, and nothing as precious as a golden apple. */
     @Nullable
     private static FoodProperties safeFood(Player player, ItemStack stack) {
-        if (stack.isEmpty() || stack.is(Items.CHORUS_FRUIT)) return null;
+        // A suspicious stew's effect is hidden in its data, not listed with the food, so it is never trusted.
+        if (stack.isEmpty() || stack.is(Items.CHORUS_FRUIT) || stack.is(Items.SUSPICIOUS_STEW)) return null;
         FoodProperties food = stack.getFoodProperties(player);
         if (food == null || food.canAlwaysEat() || food.nutrition() <= 0) return null;
         for (FoodProperties.PossibleEffect effect : food.effects()) {

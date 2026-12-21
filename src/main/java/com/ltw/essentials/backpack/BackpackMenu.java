@@ -154,6 +154,8 @@ public class BackpackMenu extends AbstractContainerMenu {
     private void save() {
         if (source == null) return;
         ItemStack stack = source.stack();
+        // An emptied stack is one that has left: the real backpack is elsewhere and must not be written over.
+        if (stack.isEmpty()) return;
         stack.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(container.getItems()));
         stack.set(Backpacks.UPGRADES.get(), ItemContainerContents.fromItems(upgrades.getItems()));
         source.changed();

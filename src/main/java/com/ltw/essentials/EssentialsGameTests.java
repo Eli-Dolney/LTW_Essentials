@@ -1,5 +1,9 @@
 package com.ltw.essentials;
 
+import net.minecraft.world.inventory.HorseInventoryMenu;
+import net.minecraft.world.entity.animal.horse.Donkey;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.SimpleContainer;
 import com.ltw.essentials.backpack.BackpackBlockEntity;
 import com.ltw.essentials.backpack.BackpackMenu;
 import com.ltw.essentials.backpack.BackpackSource;
@@ -24,6 +28,7 @@ import com.ltw.essentials.relief.ReliefMapBlockEntity;
 import com.ltw.essentials.relief.ReliefMaps;
 import com.ltw.essentials.tweaks.Refill;
 import com.ltw.essentials.tweaks.Sorting;
+import com.ltw.essentials.upgrade.InPlaceUpgrades;
 import com.ltw.essentials.waystone.VillageWaystones;
 import com.ltw.essentials.waystone.WaystoneBlockEntity;
 import com.ltw.essentials.waystone.WaystoneManager;
@@ -56,6 +61,7 @@ import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CraftingRecipe;
@@ -63,10 +69,15 @@ import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.phys.AABB;
@@ -75,7 +86,10 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
+import net.neoforged.neoforge.event.entity.living.LivingExperienceDropEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerXpEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -571,6 +585,340 @@ public final class EssentialsGameTests {
         ItemStack glass = recipes.byKey(Essentials.id("connected_glass")).get().value().getResultItem(h.getLevel().registryAccess());
         h.assertTrue(glass.is(ConnectedGlass.CLEAR.get().asItem()) && glass.getCount() == 4, "four glass make four connected glass");
         h.assertTrue(ConnectedGlass.ALL.size() == 17, "there is clear glass and one for each of the 16 dyes");
+        h.succeed();
+    }
+    private static BlockHitResult hit(BlockPos pos) {
+        return new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+    }
+
+    private static int looseItems(ServerLevel level, BlockPos pos) {
+        return level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(3)).size();
+    }
+
+    @GameTest(template = "empty9")
+    public static void gravestoneKeepsExperience(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ServerPlayer player = serverPlayer(h, new BlockPos(4, 2, 4));
+        BlockPos pos = player.blockPosition();
+        level.setBlock(pos.below(), Blocks.STONE.defaultBlockState(), 3);
+        // The game asks about experience first, then about the items.
+        LivingExperienceDropEvent xp = NeoForge.EVENT_BUS.post(new LivingExperienceDropEvent(player, null, 70));
+        h.assertTrue(xp.isCanceled(), "the experience is kept back from dropping as orbs");
+        List<ItemEntity> drops = new ArrayList<>();
+        drops.add(new ItemEntity(level, player.getX(), player.getY(), player.getZ(), new ItemStack(Items.DIAMOND)));
+        NeoForge.EVENT_BUS.post(new LivingDropsEvent(player, level.damageSources().generic(), drops, false));
+        GraveBlockEntity grave = (GraveBlockEntity) level.getBlockEntity(pos);
+        h.assertTrue(grave != null && grave.experience() == 70, "the gravestone holds the 70 points");
+
+        ServerPlayer finder = serverPlayer(h, new BlockPos(4, 2, 5));
+        level.getBlockState(pos).useWithoutItem(level, finder, hit(pos));
+        h.assertTrue(finder.totalExperience == 70, "opening it gives the experience back, got " + finder.totalExperience);
+
+        // With no items at all, experience alone still gets a gravestone, and breaking it frees the orbs.
+        NeoForge.EVENT_BUS.post(new LivingExperienceDropEvent(player, null, 30));
+        NeoForge.EVENT_BUS.post(new LivingDropsEvent(player, level.damageSources().generic(), new ArrayList<>(), false));
+        h.assertTrue(level.getBlockEntity(pos) instanceof GraveBlockEntity again && again.experience() == 30, "experience alone is buried too");
+        level.destroyBlock(pos, false);
+        List<ExperienceOrb> orbs = level.getEntitiesOfClass(ExperienceOrb.class, new AABB(pos).inflate(3));
+        h.assertFalse(orbs.isEmpty(), "breaking the gravestone lets the experience out as orbs");
+        orbs.forEach(Entity::discard);
+        h.succeed();
+    }
+
+    @GameTest(template = "empty9")
+    public static void ownerOnlyGravestoneRefusesStrangers(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ServerPlayer owner = serverPlayer(h, new BlockPos(4, 2, 4));
+        ServerPlayer stranger = serverPlayer(h, new BlockPos(4, 2, 5));
+        BlockPos pos = Graves.bury(owner, List.of(new ItemStack(Items.DIAMOND, 3)));
+        h.assertTrue(pos != null, "a gravestone was placed");
+        EssentialsConfig.GRAVE_OWNER_ONLY.set(true);
+        try {
+            level.getBlockState(pos).useWithoutItem(level, stranger, hit(pos));
+            h.assertTrue(level.getBlockEntity(pos) instanceof GraveBlockEntity grave && grave.itemCount() == 1, "a stranger cannot open it");
+            h.assertTrue(count(stranger, Items.DIAMOND) == 0, "and gets nothing");
+            BlockEvent.BreakEvent broken = NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(level, pos, level.getBlockState(pos), stranger));
+            h.assertTrue(broken.isCanceled(), "or break it");
+            level.getBlockState(pos).useWithoutItem(level, owner, hit(pos));
+            h.assertTrue(level.getBlockState(pos).isAir() && count(owner, Items.DIAMOND) == 3, "the owner still can");
+        } finally {
+            EssentialsConfig.GRAVE_OWNER_ONLY.set(false);
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "empty9")
+    public static void chestsAndFurnacesUpgradeInPlace(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ServerPlayer player = serverPlayer(h, new BlockPos(4, 2, 6));
+        BlockPos pos = h.absolutePos(new BlockPos(2, 2, 4));
+        level.setBlock(pos, Blocks.CHEST.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.WEST), 3);
+        ((ChestBlockEntity) level.getBlockEntity(pos)).setItem(26, new ItemStack(Items.EMERALD, 12));
+
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Chests.ITEMS.get(ChestTier.GOLD).get()));
+        h.assertTrue(InPlaceUpgrades.upgrade(level, pos, player, InteractionHand.MAIN_HAND), "a wooden chest takes a gold chest");
+        BlockState gold = level.getBlockState(pos);
+        h.assertTrue(gold.is(Chests.BLOCKS.get(ChestTier.GOLD).get()) && gold.getValue(BlockStateProperties.HORIZONTAL_FACING) == Direction.WEST,
+            "the gold chest stands where the wooden one did, facing the same way");
+        h.assertTrue(((TieredChestBlockEntity) level.getBlockEntity(pos)).getItem(26).getCount() == 12, "with the emeralds in the same slot");
+        h.assertTrue(looseItems(level, pos) == 0, "nothing spilled");
+        h.assertTrue(count(player, Chests.ITEMS.get(ChestTier.GOLD).get()) == 0 && count(player, Items.CHEST) == 1,
+            "the gold chest is used and the wooden one handed back");
+
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Chests.ITEMS.get(ChestTier.IRON).get()));
+        h.assertFalse(InPlaceUpgrades.upgrade(level, pos, player, InteractionHand.MAIN_HAND), "a gold chest does not step down to iron");
+        h.assertTrue(InPlaceUpgrades.upgraded(Blocks.CHEST.defaultBlockState().setValue(ChestBlock.TYPE, ChestType.LEFT),
+            new ItemStack(Chests.ITEMS.get(ChestTier.IRON).get())) == null, "half of a double chest is left alone");
+        h.assertTrue(InPlaceUpgrades.upgraded(Blocks.FURNACE.defaultBlockState(), new ItemStack(Chests.ITEMS.get(ChestTier.IRON).get())) == null,
+            "a chest does not go on a furnace");
+
+        BlockPos stove = h.absolutePos(new BlockPos(6, 2, 4));
+        level.setBlock(stove, Blocks.FURNACE.defaultBlockState(), 3);
+        AbstractFurnaceBlockEntity before = (AbstractFurnaceBlockEntity) level.getBlockEntity(stove);
+        before.setItem(0, new ItemStack(Items.RAW_GOLD, 5));
+        before.setItem(2, new ItemStack(Items.GOLD_INGOT, 3));
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Furnaces.ITEMS.get(FurnaceTier.IRON).get()));
+        h.assertTrue(InPlaceUpgrades.upgrade(level, stove, player, InteractionHand.MAIN_HAND), "a stone furnace takes an iron furnace");
+        AbstractFurnaceBlockEntity after = (AbstractFurnaceBlockEntity) level.getBlockEntity(stove);
+        h.assertTrue(level.getBlockState(stove).is(Furnaces.BLOCKS.get(FurnaceTier.IRON).get()), "the iron furnace is in place");
+        h.assertTrue(after.getItem(0).getCount() == 5 && after.getItem(2).getCount() == 3, "with its input and output still inside");
+        h.assertTrue(looseItems(level, stove) == 0 && level.getEntitiesOfClass(ExperienceOrb.class, new AABB(stove).inflate(3)).isEmpty(),
+            "and nothing spilled or paid out");
+        h.assertTrue(count(player, Items.FURNACE) == 1, "the stone furnace is handed back");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty9")
+    public static void mendingReachesTheElytraSlot(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ServerPlayer player = serverPlayer(h, new BlockPos(4, 2, 4));
+        ItemStack wings = new ItemStack(Items.ELYTRA);
+        wings.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.MENDING), 1);
+        wings.setDamageValue(100);
+        h.assertTrue(ElytraSlot.tryEquip(player, wings), "the damaged elytra goes in the slot");
+        ExperienceOrb orb = new ExperienceOrb(level, player.getX(), player.getY(), player.getZ(), 10);
+        NeoForge.EVENT_BUS.post(new PlayerXpEvent.PickupXp(player, orb));
+        // Mending gives two durability for each point.
+        h.assertTrue(ElytraSlot.get(player).getDamageValue() == 80, "ten points mend twenty durability, damage now " + ElytraSlot.get(player).getDamageValue());
+        h.assertTrue(orb.getValue() == 0, "and the orb has nothing left to give as levels");
+
+        ItemStack plain = new ItemStack(Items.ELYTRA);
+        plain.setDamageValue(100);
+        ServerPlayer other = serverPlayer(h, new BlockPos(4, 2, 5));
+        ElytraSlot.tryEquip(other, plain);
+        ExperienceOrb second = new ExperienceOrb(level, other.getX(), other.getY(), other.getZ(), 10);
+        NeoForge.EVENT_BUS.post(new PlayerXpEvent.PickupXp(other, second));
+        h.assertTrue(ElytraSlot.get(other).getDamageValue() == 100 && second.getValue() == 10, "an elytra without Mending is not repaired");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty9")
+    public static void sharedWorkbenchResultCannotBeTakenTwice(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockPos pos = h.absolutePos(new BlockPos(4, 2, 4));
+        level.setBlock(pos, Workbenches.BLOCK.get().defaultBlockState(), 3);
+        WorkbenchBlockEntity bench = (WorkbenchBlockEntity) level.getBlockEntity(pos);
+        ServerPlayer first = serverPlayer(h, new BlockPos(4, 2, 5));
+        ServerPlayer second = serverPlayer(h, new BlockPos(4, 2, 3));
+        first.containerMenu = bench.createMenu(1, first.getInventory(), first);
+        second.containerMenu = bench.createMenu(1, second.getInventory(), second);
+        // Exactly enough planks for one crafting table.
+        for (int slot : new int[] {1, 2, 4, 5}) first.containerMenu.getSlot(slot).set(new ItemStack(Items.OAK_PLANKS));
+        second.containerMenu.broadcastChanges();
+        h.assertTrue(second.containerMenu.getSlot(0).getItem().is(Items.CRAFTING_TABLE), "the second player sees the result too");
+        // Both click the result in the same tick, before either window has been refreshed.
+        first.containerMenu.clicked(0, 0, ClickType.PICKUP, first);
+        second.containerMenu.clicked(0, 0, ClickType.PICKUP, second);
+        h.assertTrue(first.containerMenu.getCarried().is(Items.CRAFTING_TABLE), "the first click crafts the table");
+        h.assertTrue(second.containerMenu.getCarried().isEmpty(), "the second click finds the planks gone and gets nothing");
+        first.containerMenu.setCarried(ItemStack.EMPTY);
+        first.containerMenu.removed(first);
+        second.containerMenu.removed(second);
+        h.succeed();
+    }
+
+    @GameTest(template = "empty9", timeoutTicks = 160)
+    public static void hoppersWorkWithMetalChestsAndFurnaces(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        // A hopper drops cobblestone into a diamond chest.
+        BlockPos chest = h.absolutePos(new BlockPos(2, 2, 2));
+        level.setBlock(chest, Chests.BLOCKS.get(ChestTier.DIAMOND).get().defaultBlockState(), 3);
+        level.setBlock(chest.above(), Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.DOWN), 3);
+        ((HopperBlockEntity) level.getBlockEntity(chest.above())).setItem(0, new ItemStack(Items.COBBLESTONE, 4));
+        // A netherite furnace fed from the top and the side, and emptied from below.
+        BlockPos furnace = h.absolutePos(new BlockPos(6, 3, 6));
+        level.setBlock(furnace, Furnaces.BLOCKS.get(FurnaceTier.NETHERITE).get().defaultBlockState(), 3);
+        level.setBlock(furnace.above(), Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.DOWN), 3);
+        level.setBlock(furnace.east(), Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.WEST), 3);
+        level.setBlock(furnace.below(), Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.DOWN), 3);
+        ((HopperBlockEntity) level.getBlockEntity(furnace.above())).setItem(0, new ItemStack(Items.RAW_IRON, 1));
+        ((HopperBlockEntity) level.getBlockEntity(furnace.east())).setItem(0, new ItemStack(Items.COAL, 1));
+        h.runAfterDelay(120, () -> {
+            TieredChestBlockEntity filled = (TieredChestBlockEntity) level.getBlockEntity(chest);
+            h.assertTrue(filled.countItem(Items.COBBLESTONE) == 4, "the hopper filled the chest, found " + filled.countItem(Items.COBBLESTONE));
+            HopperBlockEntity below = (HopperBlockEntity) level.getBlockEntity(furnace.below());
+            h.assertTrue(below.getItem(0).is(Items.IRON_INGOT), "ore and fuel went in by hopper and the ingot came out by hopper, found " + below.getItem(0));
+            h.succeed();
+        });
+    }
+
+    @GameTest(template = "empty9")
+    public static void recipesUnlockInTheRecipeBook(GameTestHelper h) {
+        var advancements = h.getLevel().getServer().getAdvancements();
+        for (String name : List.of("waystone", "leather_backpack", "iron_chest", "netherite_furnace", "workbench", "pink_connected_glass")) {
+            h.assertTrue(advancements.get(Essentials.id("recipes/" + name)) != null, "the recipe book unlock for " + name + " is loaded");
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "empty9")
+    public static void droppedBackpackClosesItsWindow(GameTestHelper h) {
+        ServerPlayer player = serverPlayer(h, new BlockPos(4, 2, 4));
+        ItemStack pack = new ItemStack(Backpacks.BACKPACKS.get(BackpackTier.IRON).get());
+        pack.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(new ItemStack(Items.EMERALD, 9))));
+        player.getInventory().setItem(0, pack);
+        BackpackMenu menu = new BackpackMenu(1, player.getInventory(), BackpackTier.IRON, BackpackSource.inventory(0, pack));
+        h.assertTrue(menu.stillValid(player), "the window is good while the backpack is in its slot");
+
+        // Dropping an item hands out a copy and leaves the very same stack object behind with nothing in it.
+        ItemStack dropped = player.getInventory().removeItem(0, 1);
+        h.assertTrue(player.getInventory().getItem(0) == pack && pack.isEmpty(), "the slot still holds the old stack, emptied");
+        h.assertTrue(!menu.stillValid(player), "so the window has to close, or its items could be taken out a second time");
+        menu.getSlot(0).set(ItemStack.EMPTY);
+        ItemContainerContents kept = dropped.get(DataComponents.CONTAINER);
+        h.assertTrue(kept != null && kept.getStackInSlot(0).getCount() == 9, "and the dropped backpack keeps everything");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty9")
+    public static void sortingLeavesASaddleSlotAlone(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ServerPlayer player = serverPlayer(h, new BlockPos(4, 2, 4));
+        Donkey donkey = EntityType.DONKEY.create(level);
+        donkey.setTamed(true);
+        // Slot 0 is the saddle; the chest on its back is the fifteen after it, all in one storage.
+        SimpleContainer storage = new SimpleContainer(16);
+        storage.setItem(7, new ItemStack(Items.COBBLESTONE, 64));
+        storage.setItem(12, new ItemStack(Items.DIRT, 3));
+        storage.setItem(15, new ItemStack(Items.DIRT, 4));
+        player.containerMenu = new HorseInventoryMenu(1, player.getInventory(), storage, donkey, 5);
+        h.assertTrue(Sorting.sort(player, 2), "a donkey's chest can be sorted");
+        h.assertTrue(storage.getItem(0).isEmpty(), "nothing is sorted into the saddle slot, found " + storage.getItem(0));
+        h.assertTrue(storage.countItem(Items.COBBLESTONE) == 64 && storage.countItem(Items.DIRT) == 7, "and nothing is lost");
+        h.assertTrue(storage.getItem(1).getCount() + storage.getItem(2).getCount() == 71, "the stacks are packed into the first chest slots");
+
+        storage.setItem(0, new ItemStack(Items.SADDLE));
+        storage.setItem(9, new ItemStack(Items.OAK_LOG, 2));
+        h.assertTrue(Sorting.sort(player, 2), "it sorts again with a saddle on");
+        h.assertTrue(storage.getItem(0).is(Items.SADDLE), "and the saddle stays where it is");
+        player.containerMenu = player.inventoryMenu;
+        h.succeed();
+    }
+
+    @GameTest(template = "empty9")
+    public static void gravestonePutsBackWhatWasWorn(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ServerPlayer player = serverPlayer(h, new BlockPos(4, 2, 4));
+        BlockPos pos = player.blockPosition();
+        level.setBlock(pos.below(), Blocks.STONE.defaultBlockState(), 3);
+        // The game drops what is carried before what is worn: here a spare helmet and some pumpkins, then the worn helmet.
+        List<ItemEntity> drops = new ArrayList<>();
+        for (ItemStack stack : List.of(new ItemStack(Items.CARVED_PUMPKIN, 2), new ItemStack(Items.LEATHER_HELMET), new ItemStack(Items.DIAMOND_HELMET))) {
+            drops.add(new ItemEntity(level, player.getX(), player.getY(), player.getZ(), stack));
+        }
+        NeoForge.EVENT_BUS.post(new LivingDropsEvent(player, level.damageSources().generic(), drops, false));
+        h.assertTrue(level.getBlockState(pos).is(Graves.BLOCK.get()), "a gravestone stands where the player died");
+
+        ServerPlayer finder = serverPlayer(h, new BlockPos(4, 2, 5));
+        level.getBlockState(pos).useWithoutItem(level, finder, hit(pos));
+        h.assertTrue(finder.getItemBySlot(EquipmentSlot.HEAD).is(Items.DIAMOND_HELMET), "the helmet that was worn goes back on, found " + finder.getItemBySlot(EquipmentSlot.HEAD));
+        h.assertTrue(count(finder, Items.LEATHER_HELMET) == 1 && count(finder, Items.CARVED_PUMPKIN) == 2, "the spare helmet and the pumpkins go to the inventory");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty9")
+    public static void workbenchNoticesStacksChangedInPlace(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockPos pos = h.absolutePos(new BlockPos(4, 2, 4));
+        level.setBlock(pos, Workbenches.BLOCK.get().defaultBlockState(), 3);
+        WorkbenchBlockEntity bench = (WorkbenchBlockEntity) level.getBlockEntity(pos);
+        ServerPlayer player = serverPlayer(h, new BlockPos(4, 2, 5));
+        player.containerMenu = bench.createMenu(1, player.getInventory(), player);
+        player.containerMenu.getSlot(1).set(new ItemStack(Items.IRON_INGOT));
+        int before = bench.revision();
+        // Shift-clicking more of the same item in merges into the stack that is there and reports it this way.
+        player.containerMenu.getSlot(1).getItem().grow(5);
+        player.containerMenu.getSlot(1).setChanged();
+        h.assertTrue(bench.revision() != before, "a stack that grew in place is a change the table saves");
+        h.assertTrue(bench.items().get(0).getCount() == 6, "and the table holds all six");
+        player.containerMenu.removed(player);
+        h.succeed();
+    }
+
+    @GameTest(template = "empty9")
+    public static void copiedWaystoneDoesNotUnregisterTheOriginal(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockPos pos = h.absolutePos(new BlockPos(2, 2, 2));
+        ServerPlayer player = serverPlayer(h, new BlockPos(2, 2, 3));
+        BlockState state = Waystones.WAYSTONE.get().defaultBlockState();
+        level.setBlock(pos, state, 3);
+        state.getBlock().setPlacedBy(level, pos, state, player, ItemStack.EMPTY);
+        WaystoneBlockEntity original = (WaystoneBlockEntity) level.getBlockEntity(pos);
+        UUID id = original.id();
+        WaystoneManager mgr = WaystoneManager.get(level.getServer());
+
+        // What /clone or a structure block leaves behind: a second block carrying the first one's id.
+        BlockPos copyPos = h.absolutePos(new BlockPos(6, 2, 6));
+        level.setBlock(copyPos, state, 3);
+        level.getBlockEntity(copyPos).loadWithComponents(original.saveWithoutMetadata(level.registryAccess()), level.registryAccess());
+        h.assertTrue(id.equals(((WaystoneBlockEntity) level.getBlockEntity(copyPos)).id()), "the copy carries the same id");
+        level.setBlock(copyPos, Blocks.AIR.defaultBlockState(), 3);
+        h.assertTrue(mgr.get(id) != null && mgr.get(id).pos().equals(pos), "breaking the copy leaves the original on the list");
+
+        // Renaming is only for someone standing at the waystone.
+        h.assertTrue(Waystones.rename(player, id, "Home"), "the owner can rename it from beside it");
+        h.assertTrue(mgr.get(id).name().equals("Home"), "and the new name is kept");
+        player.setPos(player.getX() + 40, player.getY(), player.getZ());
+        h.assertTrue(!Waystones.rename(player, id, "Far away"), "but not from forty blocks off");
+        ServerPlayer stranger = serverPlayer(h, new BlockPos(2, 2, 3));
+        h.assertTrue(!Waystones.rename(stranger, id, "Mine now"), "and a stranger beside it cannot either");
+        h.assertTrue(mgr.get(id).name().equals("Home"), "the name is unchanged");
+
+        level.destroyBlock(pos, false);
+        h.assertTrue(mgr.get(id) == null, "breaking the real one still unregisters it");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty9")
+    public static void warpStoneCooldownIsRemembered(GameTestHelper h) {
+        ServerPlayer player = serverPlayer(h, new BlockPos(4, 2, 4));
+        long now = h.getLevel().getServer().overworld().getGameTime();
+        h.assertTrue(Waystones.warpTicksLeft(player) == 0, "a fresh player can warp straight away");
+        player.setData(Waystones.WARP_READY, now + 400);
+        h.assertTrue(Waystones.warpTicksLeft(player) == 400, "the wait is read back from the player's saved data");
+        // A world whose clock was wound back, or a cooldown since shortened in the config, must not lock the stone for ages.
+        player.setData(Waystones.WARP_READY, now + 100_000_000L);
+        h.assertTrue(Waystones.warpTicksLeft(player) == EssentialsConfig.WARP_STONE_COOLDOWN.get() * 20L, "and is never longer than the configured cooldown");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty9")
+    public static void reliefMapSavesBlocksByName(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockPos pos = h.absolutePos(new BlockPos(4, 2, 4));
+        ReliefMapBlockEntity board = placeRelief(level, pos, ReliefMaps.BLOCK.get().defaultBlockState());
+        var tag = board.saveWithoutMetadata(level.registryAccess());
+        h.assertTrue(tag.getList("Palette", 10).size() > 0, "the save lists its blocks by name");
+        ReliefMapBlockEntity copy = new ReliefMapBlockEntity(pos, board.getBlockState());
+        copy.loadWithComponents(tag, level.registryAccess());
+        int known = 0;
+        for (int cell = 0; cell < ReliefMapBlockEntity.CELLS * ReliefMapBlockEntity.CELLS; cell++) {
+            h.assertTrue(copy.known(cell) == board.known(cell), "cell " + cell + " is known or not as before");
+            if (!board.known(cell)) continue;
+            known++;
+            h.assertTrue(copy.state(cell) == board.state(cell) && copy.height(cell) == board.height(cell), "cell " + cell + " reads back the same block and height");
+        }
+        h.assertTrue(known > 0, "the board had read some land");
         h.succeed();
     }
 }

@@ -21,6 +21,9 @@ public final class EssentialsConfig {
     public static final ModConfigSpec.BooleanValue XP_INSTANT_PICKUP;
     public static final ModConfigSpec.BooleanValue GRAVES;
     public static final ModConfigSpec.BooleanValue GRAVE_OWNER_ONLY;
+    public static final ModConfigSpec.BooleanValue GRAVE_XP;
+    public static final ModConfigSpec.BooleanValue GRAVE_ALL_XP;
+    public static final ModConfigSpec.BooleanValue UPGRADE_IN_PLACE;
     public static final ModConfigSpec.BooleanValue VEIN_MINING;
     public static final ModConfigSpec.IntValue VEIN_LIMIT;
     public static final ModConfigSpec.BooleanValue RIGHT_CLICK_HARVEST;
@@ -73,6 +76,13 @@ public final class EssentialsConfig {
             .define("enabled", true);
         GRAVE_OWNER_ONLY = s.comment("Only the player who died, or an operator, can open or break their gravestone.")
             .define("ownerOnly", false);
+        GRAVE_XP = s.comment("Keep the experience a player drops on death in their gravestone instead of scattering it as orbs.")
+            .define("storeExperience", true);
+        GRAVE_ALL_XP = s.comment("Keep ALL of a player's experience in the gravestone. Off: only what the game would have dropped (7 points per level, at most 100).")
+            .define("keepAllExperience", false);
+        s.pop().push("blocks");
+        UPGRADE_IN_PLACE = s.comment("Sneak and right-click a placed chest or furnace with a better metal one to swap it where it stands, keeping what is inside.")
+            .define("upgradeInPlace", true);
         s.pop().push("mining");
         VEIN_MINING = s.comment("Hold the vein-mining key while breaking a block to break every connected block of the same kind.")
             .define("veinMining", true);

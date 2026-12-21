@@ -1,5 +1,8 @@
 package com.ltw.essentials.mining;
 
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.client.gui.GuiGraphics;
 import com.ltw.essentials.Essentials;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
@@ -35,6 +38,16 @@ public final class VeinClient {
         if (held == sent || mc.getConnection() == null || !mc.getConnection().hasChannel(VeinMiner.KeyPayload.TYPE)) return;
         sent = held;
         PacketDistributor.sendToServer(new VeinMiner.KeyPayload(held));
+    }
+
+    /** A small note under the crosshair while the key is held, so it is clear the next break takes the whole vein. */
+    @SubscribeEvent
+    static void hud(RenderGuiEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!sent || mc.player == null || mc.screen != null || mc.options.hideGui) return;
+        GuiGraphics graphics = event.getGuiGraphics();
+        Component text = Component.translatable("gui.ltwessentials.vein_mining");
+        graphics.drawString(mc.font, text, (graphics.guiWidth() - mc.font.width(text)) / 2, graphics.guiHeight() / 2 + 12, 0xFFFFE9A0, true);
     }
 
     @SubscribeEvent

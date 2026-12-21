@@ -643,23 +643,39 @@ for kind in ("block", "item"):
     tag(COMMON, f"{kind}/chests", [f"{metal}_chest" for metal in METALS])
 
 
-def shaped(name, pattern, key, result, kind="minecraft:crafting_shaped", count=1):
+def unlock(name, item):
+    """The recipe shows up in the recipe book once the player has picked up `item`, as vanilla recipes do."""
+    write(os.path.join(D, f"advancement/recipes/{name}.json"), {
+        "parent": "minecraft:recipes/root",
+        "criteria": {
+            "has_item": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"items": item}]}},
+            "has_the_recipe": {"trigger": "minecraft:recipe_unlocked", "conditions": {"recipe": f"{NS}:{name}"}},
+        },
+        "requirements": [["has_the_recipe", "has_item"]],
+        "rewards": {"recipes": [f"{NS}:{name}"]},
+    })
+
+
+def shaped(name, pattern, key, result, kind="minecraft:crafting_shaped", count=1, category="misc", unlocked_by=None):
     write(os.path.join(D, f"recipe/{name}.json"), {
         "type": kind,
-        "category": "misc",
+        "category": category,
         "pattern": pattern,
         "key": {k: {"item": v} for k, v in key.items()},
         "result": {"id": result, "count": count},
     })
+    # "B" is the block or backpack being improved, which says more than the metal around it.
+    unlock(name, unlocked_by or key.get("B") or next(iter(key.values())))
 
 
-def shapeless(name, ingredients, result, count=1):
+def shapeless(name, ingredients, result, count=1, category="misc"):
     write(os.path.join(D, f"recipe/{name}.json"), {
         "type": "minecraft:crafting_shapeless",
-        "category": "misc",
+        "category": category,
         "ingredients": [{"item": i} for i in ingredients],
         "result": {"id": result, "count": count},
     })
+    unlock(name, ingredients[0])
 
 
 # Each grade of furnace and chest is made from the grade below it, starting from the vanilla block.
@@ -675,22 +691,25 @@ for kind, start, filler in (("furnace", "minecraft:furnace", "minecraft:smooth_s
 shapeless("workbench", ["minecraft:crafting_table"], f"{NS}:workbench")
 shapeless("crafting_table_from_workbench", [f"{NS}:workbench"], "minecraft:crafting_table")
 # Four glass make four connected glass. Stained glass keeps its colour, and clear connected glass can be dyed.
-shaped("connected_glass", ["GG", "GG"], {"G": "minecraft:glass"}, f"{NS}:connected_glass", count=4)
+shaped("connected_glass", ["GG", "GG"], {"G": "minecraft:glass"}, f"{NS}:connected_glass", count=4, category="building")
 for dye in DYES:
-    shaped(f"{dye}_connected_glass", ["GG", "GG"], {"G": f"minecraft:{dye}_stained_glass"}, f"{NS}:{dye}_connected_glass", count=4)
+    shaped(f"{dye}_connected_glass", ["GG", "GG"], {"G": f"minecraft:{dye}_stained_glass"}, f"{NS}:{dye}_connected_glass", count=4,
+           category="building")
     shaped(f"{dye}_connected_glass_from_dye", ["GGG", "GDG", "GGG"],
-           {"G": f"{NS}:connected_glass", "D": f"minecraft:{dye}_dye"}, f"{NS}:{dye}_connected_glass", count=8)
+           {"G": f"{NS}:connected_glass", "D": f"minecraft:{dye}_dye"}, f"{NS}:{dye}_connected_glass", count=8, category="building")
 
 
 shaped("waystone", [" E ", "SAS", "OOO"],
        {"E": "minecraft:ender_pearl", "S": "minecraft:stone_bricks", "A": "minecraft:amethyst_shard",
-        "O": "minecraft:obsidian"}, f"{NS}:waystone")
+        "O": "minecraft:obsidian"}, f"{NS}:waystone", unlocked_by="minecraft:ender_pearl")
 shaped("relief_map", ["PCP", "PMP", "SSS"],
-       {"P": "minecraft:paper", "C": "minecraft:compass", "M": "minecraft:map", "S": "minecraft:stick"}, f"{NS}:relief_map")
+       {"P": "minecraft:paper", "C": "minecraft:compass", "M": "minecraft:map", "S": "minecraft:stick"}, f"{NS}:relief_map",
+       unlocked_by="minecraft:map")
 shaped("warp_stone", [" A ", "AEA", " A "],
-       {"A": "minecraft:amethyst_shard", "E": "minecraft:ender_eye"}, f"{NS}:warp_stone")
+       {"A": "minecraft:amethyst_shard", "E": "minecraft:ender_eye"}, f"{NS}:warp_stone", unlocked_by="minecraft:ender_eye")
 shaped("leather_backpack", ["SLS", "LCL", "LLL"],
-       {"S": "minecraft:string", "L": "minecraft:leather", "C": "minecraft:chest"}, f"{NS}:leather_backpack")
+       {"S": "minecraft:string", "L": "minecraft:leather", "C": "minecraft:chest"}, f"{NS}:leather_backpack",
+       unlocked_by="minecraft:leather")
 UPGRADE = f"{NS}:backpack_upgrade"
 shaped("iron_backpack", ["III", "IBI", "III"],
        {"I": "minecraft:iron_ingot", "B": f"{NS}:leather_backpack"}, f"{NS}:iron_backpack", UPGRADE)
@@ -704,7 +723,8 @@ shaped("netherite_backpack", [" I ", " B ", " I "],
 for upgrade, top in (("pickup", "minecraft:hopper"), ("magnet", "minecraft:ender_pearl"), ("feeding", "minecraft:golden_carrot"),
                      ("refill", "minecraft:chest"), ("everlasting", "minecraft:crying_obsidian")):
     shaped(f"{upgrade}_upgrade", [" T ", "ILI", " R "],
-           {"T": top, "I": "minecraft:iron_ingot", "L": "minecraft:leather", "R": "minecraft:redstone"}, f"{NS}:{upgrade}_upgrade")
+           {"T": top, "I": "minecraft:iron_ingot", "L": "minecraft:leather", "R": "minecraft:redstone"}, f"{NS}:{upgrade}_upgrade",
+           unlocked_by=f"{NS}:leather_backpack")
 
 # --- World generation ----------------------------------------------------------------------------
 # Three sizes of treehouse share one structure set, so they never crowd each other. The giant one keeps
@@ -902,5 +922,28 @@ for metal in METALS:
     LANG[f"block.ltwessentials.{metal}_chest"] = f"{metal.capitalize()} Chest"
 for dye, label in DYES.items():
     LANG[f"block.ltwessentials.{dye}_connected_glass"] = f"{label} Connected Glass"
+LANG.update({
+    "gui.ltwessentials.vein_mining": "Vein mining",
+    "ltwessentials.configuration.title": "%s settings",
+})
+
+
+def config_names():
+    """
+    Labels for the settings screen (Mods > LTW Essentials > Config), read from the config class so
+    the two cannot drift apart: "sneakToEscape" becomes "Sneak to escape". The screen shows each
+    setting's comment as its tooltip by itself.
+    """
+    import re
+    source = open(os.path.join(ROOT, "src/main/java/com/ltw/essentials/EssentialsConfig.java"), encoding="utf-8").read()
+    names = set(re.findall(r'\.(?:push|define|defineInRange|defineEnum)\(\s*"(\w+)"', source))
+    for name in sorted(names):
+        words = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", name).split()
+        label = " ".join(w if w.isupper() else w.lower() for w in words)
+        label = label[0].upper() + label[1:]
+        LANG.setdefault(f"{NS}.configuration.{name}", label.replace("Xp", "XP").replace(" xp", " XP"))
+
+
+config_names()
 write(os.path.join(A, "lang/en_us.json"), LANG)
 print("generated assets for", NS)

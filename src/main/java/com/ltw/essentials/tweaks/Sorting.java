@@ -64,11 +64,27 @@ public final class Sorting {
         Container container = anchor.container;
         if (!sortable(container)) return group;
         boolean inventory = container instanceof Inventory;
+        List<Slot> candidates = new ArrayList<>();
+        List<ItemStack> stacks = new ArrayList<>();
         for (Slot slot : menu.slots) {
-            if (slot.container != container) continue;
+            if (slot.container != container || !slot.isActive()) continue;
             if (inventory && (slot.getContainerSlot() < 9 || slot.getContainerSlot() >= 36)) continue;
             if (slot.hasItem() && (!slot.mayPickup(player) || !slot.mayPlace(slot.getItem()))) continue;
-            group.add(slot);
+            candidates.add(slot);
+            if (slot.hasItem()) stacks.add(slot.getItem());
+        }
+        // Sorting can put any of these stacks in any of these slots, so a slot that is choosy about
+        // what it holds is left out, with whatever is in it: a donkey's saddle slot shares its
+        // storage with the chest on its back, and must not end up holding cobblestone.
+        for (Slot slot : candidates) {
+            boolean takesAll = true;
+            for (ItemStack stack : stacks) {
+                if (!slot.mayPlace(stack)) {
+                    takesAll = false;
+                    break;
+                }
+            }
+            if (takesAll) group.add(slot);
         }
         return group;
     }

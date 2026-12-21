@@ -1,5 +1,10 @@
 package com.ltw.essentials.elytra;
 
+import net.neoforged.neoforge.event.entity.player.PlayerXpEvent;
+import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.nbt.CompoundTag;
 import com.ltw.essentials.Essentials;
 import com.ltw.essentials.EssentialsConfig;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -47,6 +52,7 @@ public final class ElytraSlot {
 
     public static void registerPayloads(PayloadRegistrar r) {
         r.playToServer(ClickPayload.TYPE, ClickPayload.CODEC, ElytraSlot::handleClick);
+        r.playToServer(CreativePayload.TYPE, CreativePayload.CODEC, ElytraSlot::handleCreative);
     }
 
     public static boolean isElytra(ItemStack stack) {
@@ -83,6 +89,8 @@ public final class ElytraSlot {
     /** A click on the slot in the inventory window: swaps the slot with the item on the cursor. */
     private static void handleClick(ClickPayload payload, IPayloadContext ctx) {
         if (!(ctx.player() instanceof ServerPlayer player) || player.isSpectator() || player.containerMenu != player.inventoryMenu) return;
+        // A dead player still has a cursor until they respawn; anything put in the slot then would skip the death drop.
+        if (!player.isAlive()) return;
         ItemStack carried = player.inventoryMenu.getCarried();
         ItemStack worn = get(player);
         if (carried.isEmpty()) {
@@ -95,6 +103,20 @@ public final class ElytraSlot {
         set(player, carried);
         player.inventoryMenu.setCarried(worn);
         player.inventoryMenu.broadcastChanges();
+    }
+
+    /** What may be put in the slot from the cursor: nothing (taking the elytra out) or a single elytra. */
+    public static boolean fits(ItemStack carried) {
+        return carried.isEmpty() || (isElytra(carried) && carried.getCount() == 1 && EssentialsConfig.ELYTRA_SLOT.get());
+    }
+
+    /**
+     * The creative inventory keeps the cursor item on the client, so there the client says what
+     * the slot should now hold. Only creative players may, since they can make any item anyway.
+     */
+    private static void handleCreative(CreativePayload payload, IPayloadContext ctx) {
+        if (!(ctx.player() instanceof ServerPlayer player) || !player.isCreative() || !player.isAlive() || !fits(payload.stack())) return;
+        set(player, payload.stack().copy());
     }
 
     /** Using an elytra while a chestplate is on puts it in the slot, instead of swapping the chestplate out. */
@@ -127,6 +149,35 @@ public final class ElytraSlot {
         event.getDrops().add(drop);
     }
 
+    /**
+     * Mending. The game only mends what is in the hands and armour slots, so the slot's elytra
+     * takes its turn here: the same odds as one more worn item, and the same repair for the
+     * experience. What the repair uses is taken off the orb before the game shares out the rest.
+     */
+    @SubscribeEvent(priority = EventPriority.LOW)
+    static void mend(PlayerXpEvent.PickupXp event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        ItemStack wings = get(player);
+        if (wings.isEmpty() || !wings.isDamaged() || !EnchantmentHelper.has(wings, EnchantmentEffectComponents.REPAIR_WITH_XP)) return;
+        int others = 0;
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            ItemStack worn = player.getItemBySlot(slot);
+            if (worn.isDamaged() && EnchantmentHelper.has(worn, EnchantmentEffectComponents.REPAIR_WITH_XP)) others++;
+        }
+        if (others > 0 && player.getRandom().nextInt(others + 1) != 0) return;
+        ExperienceOrb orb = event.getOrb();
+        // An orb standing for several merged ones gives its value once each; changing it would short the rest.
+        CompoundTag data = new CompoundTag();
+        orb.addAdditionalSaveData(data);
+        if (data.getInt("Count") > 1 || orb.value <= 0) return;
+        int possible = EnchantmentHelper.modifyDurabilityToRepairFromXp(player.serverLevel(), wings, (int) (orb.value * wings.getXpRepairRatio()));
+        int repaired = Math.min(possible, wings.getDamageValue());
+        if (repaired <= 0) return;
+        wings.setDamageValue(wings.getDamageValue() - repaired);
+        orb.value -= repaired * orb.value / possible;
+        player.syncData(SLOT);
+    }
+
     /** Gliding wears the elytra down in place; this keeps the owner's tooltip and other players' view current. */
     @SubscribeEvent
     static void tick(PlayerTickEvent.Post event) {
@@ -134,6 +185,14 @@ public final class ElytraSlot {
             && !get(player).isEmpty()) {
             player.syncData(SLOT);
         }
+    }
+
+    /** Sent from the creative inventory: the stack the slot should hold after a click on it. */
+    public record CreativePayload(ItemStack stack) implements CustomPacketPayload {
+        public static final Type<CreativePayload> TYPE = new Type<>(Essentials.id("elytra_slot_creative"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, CreativePayload> CODEC =
+            ItemStack.OPTIONAL_STREAM_CODEC.map(CreativePayload::new, CreativePayload::stack);
+        @Override public Type<CreativePayload> type() { return TYPE; }
     }
 
     /** Sent when the player clicks the elytra slot in their inventory window. */

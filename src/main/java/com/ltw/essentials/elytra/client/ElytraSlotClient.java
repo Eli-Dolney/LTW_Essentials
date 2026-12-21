@@ -1,5 +1,8 @@
 package com.ltw.essentials.elytra.client;
 
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.Screen;
 import com.ltw.essentials.Essentials;
 import com.ltw.essentials.EssentialsConfig;
 import com.ltw.essentials.elytra.ElytraSlot;
@@ -27,9 +30,12 @@ import net.neoforged.neoforge.network.PacketDistributor;
 /** Draws the elytra slot in the inventory window, handles clicks on it, and draws the wings on players. */
 @EventBusSubscriber(modid = Essentials.ID, value = Dist.CLIENT)
 public final class ElytraSlotClient {
-    /** The slot's place in the inventory window: directly above the offhand slot. */
+    /** The slot's place in the survival inventory window: directly above the offhand slot. */
     private static final int SLOT_X = 77;
     private static final int SLOT_Y = 44;
+    /** And on the creative inventory's own tab: right of the armour, mirroring the offhand slot on the left. */
+    private static final int CREATIVE_X = 127;
+    private static final int CREATIVE_Y = 20;
     private static final ItemStack GHOST = new ItemStack(Items.ELYTRA);
 
     private ElytraSlotClient() {}
@@ -46,19 +52,33 @@ public final class ElytraSlotClient {
             && (EssentialsConfig.ELYTRA_SLOT.get() || !worn().isEmpty());
     }
 
-    private static boolean hovered(InventoryScreen screen, double mouseX, double mouseY) {
-        double x = mouseX - screen.getGuiLeft();
-        double y = mouseY - screen.getGuiTop();
-        return x >= SLOT_X - 1 && x < SLOT_X + 17 && y >= SLOT_Y - 1 && y < SLOT_Y + 17;
+    /** Whether this window has the slot at the moment. In creative it is only on the inventory tab. */
+    private static boolean hasSlot(Screen screen) {
+        return screen instanceof InventoryScreen || (screen instanceof CreativeModeInventoryScreen creative && creative.isInventoryOpen());
+    }
+
+    private static int slotX(Screen screen) {
+        return screen instanceof CreativeModeInventoryScreen ? CREATIVE_X : SLOT_X;
+    }
+
+    private static int slotY(Screen screen) {
+        return screen instanceof CreativeModeInventoryScreen ? CREATIVE_Y : SLOT_Y;
+    }
+
+    private static boolean hovered(AbstractContainerScreen<?> screen, double mouseX, double mouseY) {
+        double x = mouseX - screen.getGuiLeft() - slotX(screen);
+        double y = mouseY - screen.getGuiTop() - slotY(screen);
+        return x >= -1 && x < 17 && y >= -1 && y < 17;
     }
 
     /** Fired with the drawing origin already moved to the window's top-left corner. */
     @SubscribeEvent
     static void drawSlot(ContainerScreenEvent.Render.Foreground event) {
-        if (!(event.getContainerScreen() instanceof InventoryScreen screen) || !visible()) return;
+        AbstractContainerScreen<?> screen = event.getContainerScreen();
+        if (!hasSlot(screen) || !visible()) return;
         GuiGraphics g = event.getGuiGraphics();
-        int x = SLOT_X;
-        int y = SLOT_Y;
+        int x = slotX(screen);
+        int y = slotY(screen);
         g.fill(x - 1, y - 1, x + 17, y + 17, 0xFFFFFFFF);
         g.fill(x - 1, y - 1, x + 16, y + 16, 0xFF373737);
         g.fill(x, y, x + 16, y + 16, 0xFF8B8B8B);
@@ -78,7 +98,7 @@ public final class ElytraSlotClient {
 
     @SubscribeEvent
     static void drawTooltip(ScreenEvent.Render.Post event) {
-        if (!(event.getScreen() instanceof InventoryScreen screen) || !visible()) return;
+        if (!(event.getScreen() instanceof AbstractContainerScreen<?> screen) || !hasSlot(screen) || !visible()) return;
         if (!hovered(screen, event.getMouseX(), event.getMouseY()) || !screen.getMenu().getCarried().isEmpty()) return;
         ItemStack stack = worn();
         Minecraft mc = Minecraft.getInstance();
@@ -91,10 +111,19 @@ public final class ElytraSlotClient {
 
     @SubscribeEvent
     static void clicked(ScreenEvent.MouseButtonPressed.Pre event) {
-        if (!(event.getScreen() instanceof InventoryScreen screen) || !visible()) return;
+        if (!(event.getScreen() instanceof AbstractContainerScreen<?> screen) || !hasSlot(screen) || !visible()) return;
         if (event.getButton() > 1 || !hovered(screen, event.getMouseX(), event.getMouseY())) return;
-        PacketDistributor.sendToServer(ElytraSlot.ClickPayload.INSTANCE);
         event.setCanceled(true);
+        if (!(screen instanceof CreativeModeInventoryScreen)) {
+            PacketDistributor.sendToServer(ElytraSlot.ClickPayload.INSTANCE);
+            return;
+        }
+        // In creative the item on the cursor exists only on this side, so the swap is done here and the server is told the result.
+        ItemStack carried = screen.getMenu().getCarried();
+        if (!ElytraSlot.fits(carried)) return;
+        ItemStack before = worn().copy();
+        PacketDistributor.sendToServer(new ElytraSlot.CreativePayload(carried.copy()));
+        screen.getMenu().setCarried(before);
     }
 
     @SubscribeEvent

@@ -24,8 +24,8 @@ Everything here is an original implementation. No code or art is taken from the 
 
 - Craft a **Waystone** and place it. It is two blocks tall, gets a random name, and is activated for whoever placed it.
 - Right-click a waystone you have not used before to activate it. Right-click an activated one to open the travel list and pick a destination.
-- The player who placed a waystone (or an operator) can rename it from that screen.
-- A **Warp Stone** opens the same list from anywhere, with a cooldown after each trip.
+- The player who placed a waystone (or an operator) can rename it from that screen, while standing at it.
+- A **Warp Stone** opens the same list from anywhere, with a cooldown after each trip. The cooldown is saved with you, so logging out or dying does not reset it.
 - Breaking a waystone removes it from everyone's list.
 - Villages (plains, desert, savanna, snowy, taiga) can generate with a waystone on a small stone plinth. It belongs to nobody, so anyone can activate it and rename it. A village gets at most one, and not every village gets one.
 
@@ -86,7 +86,7 @@ Each backpack has upgrade slots in a tab on the left of its window: leather 1, i
 
 - Hold **Shift** and drag with the left button to move every stack the cursor passes over.
 - Scroll over a stack to move items one at a time: down pushes one to the other inventory, up pulls one back.
-- **Sorting:** press **R** with the cursor over a chest, barrel, shulker box, metal chest, backpack or your own inventory to sort the part you are pointing at. Partial stacks are merged and items are put in a fixed order. Storage windows also get a small sort button in the top right corner. Your hotbar, armour and crafting grids are never touched.
+- **Sorting:** press **R** with the cursor over a chest, barrel, shulker box, metal chest, backpack or your own inventory to sort the part you are pointing at. Partial stacks are merged and items are put in a fixed order. Storage windows also get a small sort button in the top right corner. Your hotbar, armour and crafting grids are never touched, and neither is a slot that only takes one kind of item, such as a donkey's saddle slot.
 - **Refill:** when the stack in your hand runs out, or your tool breaks, the same item is moved into your hand from the rest of your inventory.
 
 ### Food information
@@ -103,24 +103,28 @@ Each backpack has upgrade slots in a tab on the left of its window: leather 1, i
 ### Gravestones
 
 - When you die, everything you would have dropped goes into a gravestone where you fell, including a worn backpack and the elytra in the elytra slot. Nothing is left lying around to despawn or burn.
-- The stone is carved with your name and the day you died, and the chat tells you its coordinates. With death waypoints on, the map marks it too.
-- Right-click the gravestone to take everything back. Armour goes straight back on, the rest goes to your inventory, and anything that does not fit drops at your feet.
+- The stone is carved on both faces with your name and the day you died, and the chat tells you its coordinates. With death waypoints on, the map marks it too.
+- Right-click the gravestone to take everything back. The armour you were wearing goes straight back on, the rest goes to your inventory, and anything that does not fit drops at your feet.
+- It keeps your experience as well: the points the game would have dropped as orbs (7 per level, at most 100) are waiting in the stone. Set `keepAllExperience = true` in the server config to keep every point instead, or `storeExperience = false` to let the orbs drop as usual.
 - If the spot is solid, the gravestone goes in the nearest free space within 6 blocks. It replaces water and lava, so dying in a lava lake is safe for your items.
+- No gravestone is put inside a server's spawn protection, where you could not open it. If that leaves nowhere within reach, your items drop on the ground as they would without the mod.
 - Gravestones cannot be blown up or pushed by pistons. Breaking one spills what it holds.
 - By default anyone can open a gravestone. Set `ownerOnly = true` in the server config to keep them for their owner and operators.
-- Experience is not stored. It drops the way it always does. With `keepInventory` on there is nothing to bury, so no gravestone appears.
+- Breaking a gravestone lets its experience out as orbs. With `keepInventory` on there is nothing to bury, so no gravestone appears.
 
 ### Metal furnaces
 
 - Iron, gold, diamond and netherite furnaces smelt 1.5, 2, 3 and 4 times as fast as a stone furnace.
 - Fuel burns faster by the same amount, so a piece of coal still smelts eight items.
 - They use the ordinary furnace window and recipes, and work with hoppers and comparators like a vanilla furnace.
+- **Upgrade in place:** sneak and right-click a placed furnace with a better metal furnace. It is swapped where it stands, still holding its items, heat and stored experience, and the old furnace goes to your inventory.
 
 ### Metal chests
 
 - Iron, gold, diamond and netherite chests hold 54, 72, 105 and 126 stacks in a single block. A vanilla double chest holds 54.
 - Each has a **Sort** button, works with hoppers and comparators, and keeps a name given on an anvil.
 - They do not join into double chests, so they can stand side by side.
+- **Upgrade in place:** sneak and right-click a placed chest with a bigger metal chest. It is swapped where it stands with everything still inside, and the old chest goes to your inventory. This works on a single wooden chest too, but not on half of a double chest.
 
 ### Vein mining
 
@@ -128,6 +132,8 @@ Each backpack has upgrade slots in a tab on the left of its window: leather 1, i
 - It only works with the right tool for the block, and takes at most 64 blocks at a time (`veinLimit` in the server config).
 - Every block costs durability and hunger exactly as if you had mined it yourself. It stops before your tool breaks and when you run out of hunger.
 - The drops and experience all land where the first block was.
+- It does not reach into a server's spawn protection or past the world border.
+- "Vein mining" shows under the crosshair while the key is held.
 
 ### Right-click harvest
 
@@ -138,8 +144,8 @@ Each backpack has upgrade slots in a tab on the left of its window: leather 1, i
 ### Elytra slot
 
 - Your inventory has an extra slot beside the off-hand slot that holds an elytra, so you can glide with a chestplate on.
-- Click the slot with an elytra to put it in, or just right-click with an elytra in hand while wearing a chestplate.
-- The wings show on your back and wear out as normal. Unbreaking works. Mending does not reach the slot, so take the elytra out to repair it.
+- Click the slot with an elytra to put it in, or just right-click with an elytra in hand while wearing a chestplate. The slot is on the creative inventory's survival tab too.
+- The wings show on your back and wear out as normal. Unbreaking and Mending both work on it there.
 - It drops with your other items when you die, and into your gravestone if those are on.
 
 ### Workbench
@@ -205,14 +211,18 @@ All keys can be changed under Minecraft's **Controls** menu, in the LTW Essentia
 | Connected Glass | four glass in a square makes four; four stained glass makes four of that colour |
 | Stained Connected Glass | eight connected glass around a dye makes eight |
 
-Empty a metal chest before upgrading it. Like any block, it spills its contents when you break it to carry it to the crafting table.
+A chest or furnace that is already placed does not have to be broken to be improved: craft the better one and sneak + right-click the old one with it.
+
+Every recipe appears in the recipe book once you pick up its main ingredient, the way vanilla recipes do.
 
 Key items: hopper (Pickup), ender pearl (Magnet), golden carrot (Feeding), chest (Refill), crying obsidian (Everlasting).
 
 ## Configuration
 
+In the game, open **Mods**, pick LTW Essentials and press **Config** to change any setting on a screen. The per-world settings can be edited there while you are in a single-player world. The same settings live in these files:
+
 - `config/ltwessentials-client.toml`: minimap on/off, shape, size, corner, rotation, zoom, cave layers, entity dots, compass letters, the coordinate, biome and time lines, in-world labels, death waypoints, mouse tweaks, the sort button, food information.
-- `<world>/serverconfig/ltwessentials-server.toml`: waystone XP cost, Warp Stone cooldown, cross-dimension travel, how often villages get a waystone (`villageWeight`, 0 turns it off), player leashing, sneak-to-escape, orb merging, instant orb pickup, gravestones (`graves.enabled`, `graves.ownerOnly`), vein mining (`mining.veinMining`, `mining.veinLimit`), right-click harvest, inventory sorting and refill, the elytra slot. Each of the new features can be turned off there on its own.
+- `<world>/serverconfig/ltwessentials-server.toml`: waystone XP cost, Warp Stone cooldown, cross-dimension travel, how often villages get a waystone (`villageWeight`, 0 turns it off), player leashing, sneak-to-escape, orb merging, instant orb pickup, gravestones (`graves.enabled`, `graves.ownerOnly`, `graves.storeExperience`, `graves.keepAllExperience`), swapping chests and furnaces in place (`blocks.upgradeInPlace`), vein mining (`mining.veinMining`, `mining.veinLimit`), right-click harvest, inventory sorting and refill, the elytra slot. Each of the new features can be turned off there on its own.
 - How often treehouses generate is data, in `data/ltwessentials/worldgen/structure_set/jungle_treehouses.json` and `queen_evies_treehouses.json`, and the biomes are in `tags/worldgen/biome/has_structure/`. A data pack can override them.
 
 ## Better installed separately
@@ -234,9 +244,7 @@ Check each mod's page for a file that matches Minecraft 1.21.1 and NeoForge befo
 
 ## Not included yet
 
-- The elytra slot is not shown in the creative inventory, only in the survival one. Right-clicking with an elytra still puts it in the slot.
 - Metal furnaces come in the ordinary kind only. There are no metal blast furnaces or smokers.
-- Metal chests cannot be upgraded in place. They are crafted from the tier below.
 - Vein mining has no block list. It takes whatever block you break, as long as you hold the right tool.
 
 - Backpack upgrades have no settings of their own (no filters, no on/off switch besides sneaking for the magnet).
@@ -282,8 +290,8 @@ Recipes, loot tables, tags, world generation files and the language file are gen
 ## Project layout
 
 - `com.ltw.essentials.Essentials` is the entry point. It owns the shared registries and the creative tab, which lists every registered item automatically.
-- `EssentialsConfig` holds every setting.
-- Each feature has its own package: `waystone`, `backpack`, `leash`, `map`, `relief` (the 3D map), `tweaks` (mouse tweaks, sorting, refill), `food`, `xp`, `world` (the treehouses), `grave`, `furnace`, `chest`, `mining`, `farming`, `elytra`, `workbench`, `glass`. Client-only code sits in a `client` subpackage or a client-only class.
+- `EssentialsConfig` holds every setting. `EssentialsClient` is the client-only entry point and registers the settings screen.
+- Each feature has its own package: `waystone`, `backpack`, `leash`, `map`, `relief` (the 3D map), `tweaks` (mouse tweaks, sorting, refill), `food`, `xp`, `world` (the treehouses), `grave`, `furnace`, `chest`, `upgrade` (swapping chests and furnaces in place), `mining`, `farming`, `elytra`, `workbench`, `glass`. Client-only code sits in a `client` subpackage or a client-only class.
 - `com.ltw.essentials.mixin` holds the mod's only mixins, three small ones listed in `ltwessentials.mixins.json`. They let the game's glide checks see the elytra slot. Everything else uses NeoForge events.
 
 ## License

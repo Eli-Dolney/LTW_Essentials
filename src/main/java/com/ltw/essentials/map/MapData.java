@@ -1,5 +1,7 @@
 package com.ltw.essentials.map;
 
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.core.Direction;
 import com.ltw.essentials.Essentials;
 import com.ltw.essentials.EssentialsConfig;
 import com.mojang.blaze3d.platform.NativeImage;
@@ -45,6 +47,10 @@ public final class MapData {
     public static final int SURFACE = Integer.MAX_VALUE;
     private static final int CHUNKS_PER_TICK = 8;
     private static final int MAX_LOADED_REGIONS = 64;
+    /** Regions are dropped once nothing has drawn or painted them for this long, when there are more than the number above. */
+    private static final int UNUSED_TICKS = 60;
+    /** The most regions ever held at once, however much of the world the map screen is showing. */
+    private static final int HARD_REGION_LIMIT = 144;
     private static final int SAVE_INTERVAL_TICKS = 1200;
     private static final int DISK_LOADS_PER_TICK = 2;
     /** Chunks around the player that are repainted each second on a cave layer. */
@@ -93,6 +99,10 @@ public final class MapData {
     private static final Map<Key, Region> REGIONS = new HashMap<>();
     /** Regions known to have no file, so the disk is not checked for them every frame. */
     private static final Set<Key> NOT_ON_DISK = new HashSet<>();
+    /** For each region file, the number of the newest picture written to it. Guards the writes themselves. */
+    private static final Map<Path, Long> NEWEST_WRITE = new HashMap<>();
+    /** Counts pictures taken for saving. Client thread only. */
+    private static long writeOrder;
     private static final ArrayDeque<Job> QUEUE = new ArrayDeque<>();
     private static final Set<Job> QUEUED = new HashSet<>();
     @Nullable private static Path directory;
@@ -119,7 +129,7 @@ public final class MapData {
 
     static void close() {
         for (Region region : REGIONS.values()) {
-            if (region.needsSave) write(region.image, file(region.key));
+            if (region.needsSave) write(region.image, file(region.key), ++writeOrder);
             region.release();
         }
         REGIONS.clear();
@@ -240,9 +250,27 @@ public final class MapData {
     private static int buriedSides(ClientLevel level, int x, int y, int z) {
         int buried = 0;
         for (int[] offset : SURROUNDINGS) {
-            if (level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x + offset[0], z + offset[1]) > y + 3) buried++;
+            if (landTop(level, x + offset[0], z + offset[1]) > y + 3) buried++;
         }
         return buried;
+    }
+
+    /**
+     * The top of the land in a column, not counting leaves. Servers keep a height map for exactly
+     * this but do not send it to clients, where asking for it makes the game build one on the spot
+     * and report an error in a development run. It is worked out here from the one that is sent.
+     */
+    private static int landTop(ClientLevel level, int x, int z) {
+        int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
+        int floor = level.getMinBuildHeight();
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, top - 1, z);
+        while (pos.getY() > floor) {
+            BlockState state = level.getBlockState(pos);
+            boolean land = (state.blocksMotion() || !state.getFluidState().isEmpty()) && !(state.getBlock() instanceof LeavesBlock);
+            if (land) break;
+            pos.move(Direction.DOWN);
+        }
+        return pos.getY() + 1;
     }
 
     /**
@@ -253,7 +281,10 @@ public final class MapData {
     public static Region region(int layer, int rx, int rz, boolean load) {
         Key key = new Key(layer, rx, rz);
         Region region = REGIONS.get(key);
-        if (region == null && load && directory != null && !NOT_ON_DISK.contains(key) && diskLoadsLeft > 0) {
+        // Past the hard limit nothing more is read in: a zoomed-out world map of a huge explored
+        // area leaves its far edges blank rather than holding a megabyte or two for every region.
+        if (region == null && load && directory != null && !NOT_ON_DISK.contains(key) && diskLoadsLeft > 0
+            && REGIONS.size() < HARD_REGION_LIMIT) {
             Path file = file(key);
             if (!Files.isRegularFile(file)) {
                 NOT_ON_DISK.add(key);
@@ -321,6 +352,7 @@ public final class MapData {
         int minX = chunkPos.getMinBlockX();
         int minZ = chunkPos.getMinBlockZ();
         int minY = level.getMinBuildHeight();
+        boolean changed = false;
         for (int z = 0; z < 16; z++) {
             int westY = westHeights[z];
             for (int x = 0; x < 16; x++) {
@@ -358,11 +390,20 @@ public final class MapData {
                 }
                 northHeights[x] = y;
                 westY = y;
-                region.image.setPixelRGBA((minX + x) & (REGION_SIZE - 1), (minZ + z) & (REGION_SIZE - 1), pixel);
+                int px = (minX + x) & (REGION_SIZE - 1);
+                int pz = (minZ + z) & (REGION_SIZE - 1);
+                if (region.image.getPixelRGBA(px, pz) != pixel) {
+                    region.image.setPixelRGBA(px, pz, pixel);
+                    changed = true;
+                }
             }
         }
-        region.needsUpload = true;
-        region.needsSave = true;
+        // Chunks near the player are repainted every second; most of the time nothing is different,
+        // and then there is nothing to send to the graphics card or write to disk.
+        if (changed) {
+            region.needsUpload = true;
+            region.needsSave = true;
+        }
     }
 
     /**
@@ -415,19 +456,30 @@ public final class MapData {
             NativeImage copy = new NativeImage(REGION_SIZE, REGION_SIZE, false);
             copy.copyFrom(region.image);
             Path file = file(region.key);
+            long order = ++writeOrder;
             Util.ioPool().execute(() -> {
-                write(copy, file);
+                write(copy, file, order);
                 copy.close();
             });
         }
     }
 
-    private static void write(NativeImage image, Path file) {
-        try {
-            Files.createDirectories(file.getParent());
-            image.writeToFile(file);
-        } catch (IOException e) {
-            Essentials.LOGGER.warn("Could not save map region {}", file, e);
+    /**
+     * Writes one region picture. Pictures are numbered as they are taken, and one that is older
+     * than what the file already holds is thrown away: a background save that was waiting its
+     * turn must not land on top of a newer picture written when the region was unloaded.
+     */
+    private static void write(NativeImage image, Path file, long order) {
+        synchronized (NEWEST_WRITE) {
+            Long newest = NEWEST_WRITE.get(file);
+            if (newest != null && newest > order) return;
+            NEWEST_WRITE.put(file, order);
+            try {
+                Files.createDirectories(file.getParent());
+                image.writeToFile(file);
+            } catch (IOException e) {
+                Essentials.LOGGER.warn("Could not save map region {}", file, e);
+            }
         }
     }
 
@@ -435,12 +487,12 @@ public final class MapData {
         if (REGIONS.size() <= MAX_LOADED_REGIONS) return;
         List<Region> old = new ArrayList<>();
         for (Region region : REGIONS.values()) {
-            if (ticks - region.lastUsed > 200) old.add(region);
+            if (ticks - region.lastUsed > UNUSED_TICKS) old.add(region);
         }
         old.sort((a, b) -> Long.compare(a.lastUsed, b.lastUsed));
         for (Region region : old) {
             if (REGIONS.size() <= MAX_LOADED_REGIONS) break;
-            if (region.needsSave) write(region.image, file(region.key));
+            if (region.needsSave) write(region.image, file(region.key), ++writeOrder);
             REGIONS.remove(region.key);
             region.release();
         }

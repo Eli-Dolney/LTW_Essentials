@@ -4,6 +4,7 @@ import com.ltw.essentials.Essentials;
 import com.ltw.essentials.EssentialsConfig;
 import com.ltw.essentials.waystone.WaystoneManager.Waystone;
 import com.ltw.essentials.waystone.client.WaystoneClient;
+import com.mojang.serialization.Codec;
 import java.util.List;
 import java.util.UUID;
 import javax.annotation.Nullable;
@@ -38,6 +39,7 @@ import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
@@ -60,6 +62,9 @@ public final class Waystones {
             .requiresCorrectToolForDrops().sound(SoundType.STONE).noOcclusion().lightLevel(state -> 7)
             .pushReaction(PushReaction.BLOCK)));
     public static final DeferredItem<BlockItem> WAYSTONE_ITEM = Essentials.ITEMS.registerSimpleBlockItem("waystone", WAYSTONE);
+    /** The game time at which a player's Warp Stone is ready again. Saved with the player and kept through death. */
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<Long>> WARP_READY =
+        Essentials.ATTACHMENTS.register("warp_ready_at", () -> AttachmentType.builder(() -> 0L).serialize(Codec.LONG).copyOnDeath().build());
     public static final DeferredItem<WarpStoneItem> WARP_STONE = Essentials.ITEMS.register("warp_stone",
         () -> new WarpStoneItem(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON)));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<WaystoneBlockEntity>> WAYSTONE_BE =
@@ -103,8 +108,16 @@ public final class Waystones {
         resolve(mgr, level, pos, be, null);
     }
 
-    static void onRemoved(ServerLevel level, UUID id) {
-        WaystoneManager.get(level.getServer()).remove(id);
+    /**
+     * A waystone block at {@code pos} is gone. Its entry is dropped only if it is the block the
+     * entry points at: a copy made with /clone or a structure block carries the same id, and
+     * breaking the copy must not take the original off everyone's list.
+     */
+    static void onRemoved(ServerLevel level, BlockPos pos, UUID id) {
+        WaystoneManager mgr = WaystoneManager.get(level.getServer());
+        Waystone known = mgr.get(id);
+        if (known == null || !known.pos().equals(pos) || !known.dimension().equals(level.dimension())) return;
+        mgr.remove(id);
         syncAll(level.getServer());
     }
 
@@ -161,7 +174,30 @@ public final class Waystones {
 
     @SubscribeEvent
     static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) sync(player);
+        if (event.getEntity() instanceof ServerPlayer player) {
+            sync(player);
+            resumeWarpCooldown(player);
+        }
+    }
+
+    @SubscribeEvent
+    static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) resumeWarpCooldown(player);
+    }
+
+    /** Ticks until this player's Warp Stone can be used again, never more than the configured cooldown. */
+    public static long warpTicksLeft(ServerPlayer player) {
+        long left = player.getData(WARP_READY) - player.server.overworld().getGameTime();
+        return Math.clamp(left, 0L, EssentialsConfig.WARP_STONE_COOLDOWN.get() * 20L);
+    }
+
+    /**
+     * The game forgets item cooldowns when a player logs out or dies. The Warp Stone's is kept in
+     * saved player data as well, and put back on the item here.
+     */
+    private static void resumeWarpCooldown(ServerPlayer player) {
+        long left = warpTicksLeft(player);
+        if (left > 0) player.getCooldowns().addCooldown(WARP_STONE.get(), (int) left);
     }
 
     // --- Requests from the client ---------------------------------------------------------------
@@ -175,6 +211,7 @@ public final class Waystones {
         boolean warpStone = payload.source().equals(Util.NIL_UUID);
         if (warpStone) {
             if (!player.isHolding(WARP_STONE.get()) || player.getCooldowns().isOnCooldown(WARP_STONE.get())) return;
+            if (warpTicksLeft(player) > 0) return;
         } else {
             Waystone source = mgr.get(payload.source());
             if (source == null || !source.dimension().equals(player.level().dimension())
@@ -209,7 +246,9 @@ public final class Waystones {
         player.teleportTo(destination, spot.x, spot.y, spot.z, yaw, 0.0f);
         destination.playSound(null, BlockPos.containing(spot), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.0f, 1.0f);
         if (warpStone && !player.isCreative()) {
-            player.getCooldowns().addCooldown(WARP_STONE.get(), EssentialsConfig.WARP_STONE_COOLDOWN.get() * 20);
+            int ticks = EssentialsConfig.WARP_STONE_COOLDOWN.get() * 20;
+            player.setData(WARP_READY, player.server.overworld().getGameTime() + ticks);
+            player.getCooldowns().addCooldown(WARP_STONE.get(), ticks);
         }
     }
 
@@ -230,13 +269,22 @@ public final class Waystones {
     }
 
     private static void handleRename(RenamePayload payload, IPayloadContext ctx) {
-        if (!(ctx.player() instanceof ServerPlayer player)) return;
+        if (ctx.player() instanceof ServerPlayer player) rename(player, payload.id(), payload.name());
+    }
+
+    /** Renames a waystone for a player who is allowed to and is standing at it. False if the name was not changed. */
+    public static boolean rename(ServerPlayer player, UUID id, String requested) {
         WaystoneManager mgr = WaystoneManager.get(player.server);
-        Waystone waystone = mgr.get(payload.id());
-        String name = payload.name().strip();
-        if (waystone == null || name.isEmpty() || name.length() > MAX_NAME_LENGTH || !canRename(player, waystone)) return;
+        Waystone waystone = mgr.get(id);
+        String name = requested.strip();
+        if (waystone == null || name.isEmpty() || name.length() > MAX_NAME_LENGTH || !canRename(player, waystone)) return false;
+        // Renaming is done from the window of the waystone the player is standing at, so that is where they must be.
+        if (!waystone.dimension().equals(player.level().dimension()) || !mgr.isActivated(player.getUUID(), waystone.id())
+            || waystone.pos().distToCenterSqr(player.position()) > USE_RANGE * USE_RANGE) return false;
+        if (name.equals(waystone.name())) return false;
         mgr.rename(waystone.id(), name);
         syncAll(player.server);
+        return true;
     }
 
     // --- Payloads -------------------------------------------------------------------------------

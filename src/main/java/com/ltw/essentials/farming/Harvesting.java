@@ -41,7 +41,8 @@ public final class Harvesting {
     @SubscribeEvent
     static void rightClicked(PlayerInteractEvent.RightClickBlock event) {
         Player player = event.getEntity();
-        if (event.getHand() != InteractionHand.MAIN_HAND || player.isShiftKeyDown() || player.isSpectator()) return;
+        // mayBuild is false in adventure mode, where players cannot change blocks.
+        if (event.getHand() != InteractionHand.MAIN_HAND || player.isShiftKeyDown() || player.isSpectator() || !player.mayBuild()) return;
         if (!EssentialsConfig.RIGHT_CLICK_HARVEST.get()) return;
         Level level = event.getLevel();
         BlockPos pos = event.getPos();

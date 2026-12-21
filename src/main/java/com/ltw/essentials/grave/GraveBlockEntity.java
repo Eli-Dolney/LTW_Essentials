@@ -1,5 +1,8 @@
 package com.ltw.essentials.grave;
 
+import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.ArmorItem;
 import com.ltw.essentials.elytra.ElytraSlot;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,15 +28,18 @@ public class GraveBlockEntity extends BlockEntity {
     @Nullable private UUID ownerId;
     private String ownerName = "";
     private long day;
+    /** Experience points kept for whoever opens the grave. */
+    private int experience;
 
     public GraveBlockEntity(BlockPos pos, BlockState state) {
         super(Graves.BLOCK_ENTITY.get(), pos, state);
     }
 
-    void fill(UUID ownerId, String ownerName, List<ItemStack> stacks, long day) {
+    void fill(UUID ownerId, String ownerName, List<ItemStack> stacks, long day, int experience) {
         this.ownerId = ownerId;
         this.ownerName = ownerName;
         this.day = day;
+        this.experience = Math.max(0, experience);
         items.clear();
         items.addAll(stacks);
         setChanged();
@@ -52,6 +58,18 @@ public class GraveBlockEntity extends BlockEntity {
         return items.size();
     }
 
+    public int experience() {
+        return experience;
+    }
+
+    /** Empties the grave of its experience and returns how much there was. */
+    int takeExperience() {
+        int taken = experience;
+        experience = 0;
+        setChanged();
+        return taken;
+    }
+
     boolean isOwner(Player player) {
         return ownerId == null || ownerId.equals(player.getUUID());
     }
@@ -66,14 +84,35 @@ public class GraveBlockEntity extends BlockEntity {
 
     /** Hands everything to {@code player}: armour goes back on if that slot is free, the rest into the inventory. */
     void giveTo(Player player) {
-        for (ItemStack stack : takeAll()) {
+        int points = takeExperience();
+        if (points > 0) player.giveExperiencePoints(points);
+        List<ItemStack> taken = takeAll();
+        // Worn armour is dropped after the main inventory, so going backwards meets what was worn
+        // before any spare piece that was only being carried.
+        for (int i = taken.size() - 1; i >= 0; i--) {
+            ItemStack stack = taken.get(i);
+            if (!wearable(stack)) continue;
             EquipmentSlot slot = player.getEquipmentSlotForItem(stack);
             if (slot.isArmor() && player.getItemBySlot(slot).isEmpty()) {
                 player.setItemSlot(slot, stack);
-            } else if (!ElytraSlot.tryEquip(player, stack) && !player.getInventory().add(stack)) {
-                player.drop(stack, false);
+                taken.set(i, ItemStack.EMPTY);
             }
         }
+        for (ItemStack stack : taken) {
+            if (stack.isEmpty() || ElytraSlot.tryEquip(player, stack)) continue;
+            // A creative player's full inventory "accepts" a stack by deleting it, so that case is dropped instead.
+            boolean room = player.getInventory().getFreeSlot() >= 0 || player.getInventory().getSlotWithRemainingSpace(stack) >= 0;
+            if (!room || !player.getInventory().add(stack)) player.drop(stack, false);
+        }
+    }
+
+    /**
+     * Armour goes straight back on. Pumpkins, heads and anything cursed to stay on are left for
+     * the player to decide, and an elytra is left for its own slot.
+     */
+    private static boolean wearable(ItemStack stack) {
+        return stack.getCount() == 1 && stack.getItem() instanceof ArmorItem
+            && !EnchantmentHelper.has(stack, EnchantmentEffectComponents.PREVENT_ARMOR_CHANGE);
     }
 
     @Override
@@ -86,6 +125,7 @@ public class GraveBlockEntity extends BlockEntity {
         tag.put("items", list);
         writeInscription(tag);
         if (ownerId != null) tag.putUUID("owner", ownerId);
+        tag.putInt("experience", experience);
     }
 
     private void writeInscription(CompoundTag tag) {
@@ -102,6 +142,7 @@ public class GraveBlockEntity extends BlockEntity {
         }
         ownerId = tag.hasUUID("owner") ? tag.getUUID("owner") : null;
         ownerName = tag.getString("owner_name");
+        experience = tag.getInt("experience");
         day = tag.getLong("day");
     }
 

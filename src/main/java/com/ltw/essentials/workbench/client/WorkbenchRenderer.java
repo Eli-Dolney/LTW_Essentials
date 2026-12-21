@@ -1,5 +1,6 @@
 package com.ltw.essentials.workbench.client;
 
+import net.minecraft.world.phys.AABB;
 import com.ltw.essentials.Essentials;
 import com.ltw.essentials.workbench.WorkbenchBlockEntity;
 import com.ltw.essentials.workbench.Workbenches;
@@ -31,6 +32,12 @@ public class WorkbenchRenderer implements BlockEntityRenderer<WorkbenchBlockEnti
     /** How big a flat item lies on the table, and how big a block sits on it. Blocks draw at half size to begin with. */
     private static final float FLAT = 0.2f;
     private static final float BLOCK = 0.36f;
+
+    /** The result floats above the block, so the table is drawn whenever that space is in view, not only its own cube. */
+    @Override
+    public AABB getRenderBoundingBox(WorkbenchBlockEntity bench) {
+        return new AABB(bench.getBlockPos()).expandTowards(0.0, 1.0, 0.0);
+    }
 
     /** The result for each table in view, with the revision it was worked out for. */
     private record Preview(int revision, ItemStack result) {}

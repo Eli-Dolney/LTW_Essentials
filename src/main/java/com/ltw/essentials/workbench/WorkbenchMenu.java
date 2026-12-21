@@ -10,6 +10,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.inventory.ResultContainer;
 import net.minecraft.world.inventory.ResultSlot;
@@ -53,7 +54,15 @@ public class WorkbenchMenu extends AbstractContainerMenu {
         this.player = inventory.player;
         this.bench = bench;
         NonNullList<ItemStack> items = bench != null ? bench.items() : NonNullList.withSize(9, ItemStack.EMPTY);
-        this.grid = new TransientCraftingContainer(this, 3, 3, items);
+        // The grid's own setChanged does nothing, and merging into a stack or taking part of one
+        // changes the count in place and reports it only that way. Without this the table would
+        // not be saved, nor the result refreshed, after such a change.
+        this.grid = new TransientCraftingContainer(this, 3, 3, items) {
+            @Override
+            public void setChanged() {
+                slotsChanged(this);
+            }
+        };
         addSlot(new ResultSlot(player, grid, result, 0, 124, 35));
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 3; col++) addSlot(new Slot(grid, col + row * 3, 30 + col * 18, 17 + row * 18));
@@ -77,6 +86,17 @@ public class WorkbenchMenu extends AbstractContainerMenu {
     public void broadcastChanges() {
         if (bench != null && bench.revision() != seenRevision) updateResult();
         super.broadcastChanges();
+    }
+
+    /**
+     * Two players can share a table, and both clicks can arrive in the same tick. The result is
+     * checked against the grid again before every click, so nobody takes a result whose
+     * ingredients the other player has just used.
+     */
+    @Override
+    public void clicked(int slotId, int button, ClickType type, Player player) {
+        if (bench != null && bench.revision() != seenRevision) updateResult();
+        super.clicked(slotId, button, type, player);
     }
 
     /** The same steps a vanilla crafting table takes to fill its result slot. */

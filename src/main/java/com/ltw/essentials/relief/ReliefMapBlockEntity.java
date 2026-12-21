@@ -1,5 +1,11 @@
 package com.ltw.essentials.relief;
 
+import java.util.Map;
+import java.util.HashMap;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.nbt.ListTag;
 import com.ltw.essentials.map.MapSurface;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -284,7 +290,25 @@ public class ReliefMapBlockEntity extends BlockEntity {
         tag.putInt("OriginZ", originZ);
         tag.putInt("Scale", scale);
         tag.putInt("BaseY", baseY);
-        tag.putIntArray("Cells", cells);
+        // The numbers in the cells are this session's block-state ids, which change when mods are added
+        // or removed. They are stored as positions in a list of block states written out by name.
+        ListTag palette = new ListTag();
+        Map<Integer, Integer> places = new HashMap<>();
+        int[] stored = new int[cells.length];
+        int heightMask = (1 << HEIGHT_BITS) - 1;
+        for (int i = 0; i < cells.length; i++) {
+            if (cells[i] == 0) continue;
+            int id = (cells[i] >>> HEIGHT_BITS) - 1;
+            Integer place = places.get(id);
+            if (place == null) {
+                place = palette.size();
+                places.put(id, place);
+                palette.add(NbtUtils.writeBlockState(Block.stateById(id)));
+            }
+            stored[i] = place + 1 << HEIGHT_BITS | cells[i] & heightMask;
+        }
+        tag.put("Palette", palette);
+        tag.putIntArray("Cells", stored);
     }
 
     @Override
@@ -299,8 +323,24 @@ public class ReliefMapBlockEntity extends BlockEntity {
         }
         baseY = tag.getInt("BaseY");
         int[] loaded = tag.getIntArray("Cells");
-        if (loaded.length == cells.length) System.arraycopy(loaded, 0, cells, 0, cells.length);
-        else Arrays.fill(cells, 0);
+        if (loaded.length != cells.length) {
+            Arrays.fill(cells, 0);
+        } else if (tag.contains("Palette", Tag.TAG_LIST)) {
+            ListTag palette = tag.getList("Palette", Tag.TAG_COMPOUND);
+            int[] ids = new int[palette.size()];
+            for (int i = 0; i < ids.length; i++) {
+                // A block that no longer exists reads back as air, which draws as a gap until the board rescans.
+                ids[i] = Block.getId(NbtUtils.readBlockState(registries.lookupOrThrow(Registries.BLOCK), palette.getCompound(i)));
+            }
+            int heightMask = (1 << HEIGHT_BITS) - 1;
+            for (int i = 0; i < cells.length; i++) {
+                int place = (loaded[i] >>> HEIGHT_BITS) - 1;
+                cells[i] = place < 0 || place >= ids.length ? 0 : ids[place] + 1 << HEIGHT_BITS | loaded[i] & heightMask;
+            }
+        } else {
+            // Boards saved before the list existed hold raw ids. They are shown as they are and corrected by the next rescan.
+            System.arraycopy(loaded, 0, cells, 0, cells.length);
+        }
         revision++;
     }
 

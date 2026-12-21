@@ -83,7 +83,8 @@ public final class VeinMiner {
                 // Stop while the tool still has a use left for the block the player is actually breaking.
                 if (held.isEmpty() || (held.isDamageableItem() && held.getMaxDamage() - held.getDamageValue() <= 2)) break;
                 if (!player.isCreative() && player.getFoodData().getFoodLevel() <= 0) break;
-                if (level.getBlockState(pos).is(block) && player.gameMode.destroyBlock(pos)) broken++;
+                // mayInteract is the spawn-protection and world-border check the game makes for a player's own break.
+                if (level.getBlockState(pos).is(block) && level.mayInteract(player, pos) && player.gameMode.destroyBlock(pos)) broken++;
             }
         } finally {
             mining = false;

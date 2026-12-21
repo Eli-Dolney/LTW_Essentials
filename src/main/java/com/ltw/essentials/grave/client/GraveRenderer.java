@@ -16,7 +16,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 
-/** Carves the dead player's name and the day they died on the front of a gravestone. */
+/** Carves the dead player's name and the day they died on both faces of a gravestone. */
 public class GraveRenderer implements BlockEntityRenderer<GraveBlockEntity> {
     private static final int INK = 0xFF15171A;
     /** The headstone's face is 10 pixels of a block wide; the text keeps a margin inside it. */
@@ -35,9 +35,16 @@ public class GraveRenderer implements BlockEntityRenderer<GraveBlockEntity> {
         pose.translate(0.5f, 0.0f, 0.5f);
         // After this turn the carved side faces local +z, whichever way the block is placed.
         pose.mulPose(Axis.YP.rotationDegrees(-grave.getBlockState().getValue(GraveBlock.FACING).toYRot()));
-        pose.translate(0.0f, 0.0f, 2.0f / 16.0f + 0.004f);
-        line(grave.ownerName(), 12.0f / 16.0f, pose, buffers, light);
-        line(Component.translatable("gui.ltwessentials.grave_day", grave.day()).getString(), 8.5f / 16.0f, pose, buffers, light);
+        String day = Component.translatable("gui.ltwessentials.grave_day", grave.day()).getString();
+        // Both faces are carved, so the name can be read from whichever side the stone is found.
+        for (int side = 0; side < 2; side++) {
+            pose.pushPose();
+            pose.mulPose(Axis.YP.rotationDegrees(side * 180.0f));
+            pose.translate(0.0f, 0.0f, 2.0f / 16.0f + 0.004f);
+            line(grave.ownerName(), 12.0f / 16.0f, pose, buffers, light);
+            line(day, 8.5f / 16.0f, pose, buffers, light);
+            pose.popPose();
+        }
         pose.popPose();
     }
 
